@@ -94,6 +94,12 @@ func controlSocketPath() string {
 	return filepath.Join(os.TempDir(), fmt.Sprintf("carddav-for-proton-%d", os.Getuid()), "control.sock")
 }
 
+// uiSocketPath is where a running window listens, so that a second
+// launch of the program shows it instead of opening another.
+func uiSocketPath() string {
+	return filepath.Join(filepath.Dir(controlSocketPath()), "window.sock")
+}
+
 // listenControl opens the socket, in a folder only this account can
 // open. A socket left by a service that stopped abruptly is replaced; a
 // socket that answers means a service is already running, and nothing

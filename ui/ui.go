@@ -20,6 +20,7 @@ import (
 	"fyne.io/fyne/v2/app"
 	"fyne.io/fyne/v2/container"
 	"fyne.io/fyne/v2/dialog"
+	"fyne.io/fyne/v2/driver/desktop"
 	"fyne.io/fyne/v2/widget"
 
 	"github.com/lafontaj/carddav-for-proton/control"
@@ -49,6 +50,12 @@ type Options struct {
 	// StartCommand is what to run to start the service, shown when it
 	// does not answer.
 	StartCommand string
+	// TrayOnly starts with the icon in the system tray and the window
+	// hidden, as at the opening of the session.
+	TrayOnly bool
+	// Show receives a value when another launch of the program asks
+	// this one to show its window.
+	Show <-chan struct{}
 }
 
 // window holds the widgets and the last state shown.
@@ -68,6 +75,9 @@ type window struct {
 	trash *trashTab
 	tb    *thunderbirdTab
 
+	desk      desktop.App // nil when the desktop has no system tray
+	alertIcon bool
+
 	mu       sync.Mutex
 	lastKey  string
 	lastSeq  int64
@@ -75,10 +85,13 @@ type window struct {
 	running  bool
 }
 
-// Run opens the window and returns when it is closed.
+// Run opens the window, or only the icon in the system tray, and
+// returns when the user quits.
 func Run(opts Options) {
 	a := app.NewWithID(AppID)
+	a.SetIcon(iconResource)
 	w := &window{opts: opts, app: a, win: a.NewWindow(i18n.T("Proton contacts for Thunderbird"))}
+	w.win.SetIcon(iconResource)
 	w.build()
 
 	// Fyne cannot tell the size of the screen: this size fits a
@@ -86,11 +99,58 @@ func Run(opts Options) {
 	w.win.Resize(fyne.NewSize(820, 500))
 	w.win.CenterOnScreen()
 
+	// With a system tray, closing the window hides it and the icon
+	// stays; without one, closing the window quits.
+	if desk, ok := a.(desktop.App); ok {
+		w.desk = desk
+		desk.SetSystemTrayIcon(iconResource)
+		desk.SetSystemTrayMenu(fyne.NewMenu(i18n.T("Proton contacts for Thunderbird"),
+			fyne.NewMenuItem(i18n.T("Open the window"), w.showWindow),
+		))
+		desk.SetSystemTrayWindow(w.win)
+		w.win.SetCloseIntercept(func() { w.win.Hide() })
+	}
+
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	go w.poll(ctx)
 
-	w.win.ShowAndRun()
+	if opts.Show != nil {
+		go func() {
+			for {
+				select {
+				case <-ctx.Done():
+					return
+				case <-opts.Show:
+					fyne.Do(w.showWindow)
+				}
+			}
+		}()
+	}
+
+	if !opts.TrayOnly || w.desk == nil {
+		w.win.Show()
+	}
+	a.Run()
+}
+
+func (w *window) showWindow() {
+	w.win.Show()
+	w.win.RequestFocus()
+}
+
+// setAlert shows on the icon of the system tray whether something needs
+// attention.
+func (w *window) setAlert(alert bool) {
+	if w.desk == nil || alert == w.alertIcon {
+		return
+	}
+	w.alertIcon = alert
+	if alert {
+		w.desk.SetSystemTrayIcon(iconAlertResource)
+	} else {
+		w.desk.SetSystemTrayIcon(iconResource)
+	}
 }
 
 func (w *window) build() {
@@ -191,6 +251,7 @@ func (w *window) showError(err error) {
 	}
 	w.banner.SetText(i18n.T("The service does not answer as expected: %v", err))
 	w.bannerBox.Show()
+	w.setAlert(true)
 }
 
 func (w *window) showNotRunning(notRunning bool) {
@@ -201,6 +262,7 @@ func (w *window) showNotRunning(notRunning bool) {
 		w.bannerBox.Hide()
 		return
 	}
+	w.setAlert(true)
 	w.banner.SetText(i18n.T("The service is not running, so Thunderbird cannot reach the contacts and nothing can be changed here. Start it in a terminal with:\n%s", w.opts.StartCommand))
 	w.bannerBox.Show()
 	w.addButton.Disable()
@@ -219,6 +281,13 @@ func (w *window) showStatus(st *control.Status) {
 		w.banner.SetText(st.Note)
 		w.bannerBox.Show()
 	}
+	alert := st.Note != ""
+	for _, b := range st.Books {
+		if b.State == engine.BookFailed {
+			alert = true
+		}
+	}
+	w.setAlert(alert)
 	w.addButton.Enable()
 	w.serviceTxt.SetText(i18n.T("The service is running (%s).\nThunderbird reaches it at http://%s/.", st.Version, st.Listen))
 	w.trash.setBooks(st.Books, st.TrashDays)

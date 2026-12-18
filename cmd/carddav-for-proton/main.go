@@ -3,7 +3,7 @@
 //
 // Usage:
 //
-//	carddav-for-proton
+//	carddav-for-proton [--tray]
 //	carddav-for-proton login <book> ["Display name"]
 //	carddav-for-proton serve
 //	carddav-for-proton status
@@ -14,7 +14,9 @@
 //	carddav-for-proton logout <book>
 //
 // Without arguments, it opens the window, which drives the running
-// service. login signs in through Proton's web page and keeps the session in the
+// service; with --tray, it only puts its icon in the system tray, as at
+// the opening of the session. The program runs once: launched again, it
+// shows the window already running. login signs in through Proton's web page and keeps the session in the
 // desktop keyring; serve runs the service; status asks the running
 // service, through its control socket, what it serves; info prints what
 // Thunderbird
@@ -32,14 +34,18 @@
 package main
 
 import (
+	"bufio"
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"log"
+	"net"
 	"net/http"
 	"os"
 	"os/exec"
 	"os/signal"
+	"strings"
 	"syscall"
 	"time"
 
@@ -52,6 +58,7 @@ import (
 func usage() {
 	fmt.Fprint(os.Stderr, i18n.T(`usage:
   carddav-for-proton                                  open the window
+  carddav-for-proton --tray                           only show the icon in the system tray
   carddav-for-proton login <book> ["Display name"]   sign in through the browser
   carddav-for-proton serve                            run the service
   carddav-for-proton status                           ask the running service what it serves
@@ -68,8 +75,8 @@ func usage() {
 }
 
 func main() {
-	if len(os.Args) < 2 {
-		cmdWindow()
+	if len(os.Args) < 2 || (len(os.Args) == 2 && os.Args[1] == "--tray") {
+		cmdWindow(len(os.Args) == 2)
 		return
 	}
 
@@ -282,8 +289,43 @@ func cmdServe(e *engine.Engine) error {
 	return err
 }
 
-// cmdWindow opens the window.
-func cmdWindow() {
+// cmdWindow opens the window, or only the tray icon. When the program
+// already runs, it asks it to show its window, and stops.
+func cmdWindow(trayOnly bool) {
+	path := uiSocketPath()
+	if c, err := net.DialTimeout("unix", path, time.Second); err == nil {
+		if !trayOnly {
+			_, _ = c.Write([]byte("show\n"))
+		}
+		c.Close()
+		return
+	}
+
+	ln, err := listenControl(path)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, i18n.T("error: %v", err))
+		os.Exit(1)
+	}
+	defer ln.Close()
+
+	show := make(chan struct{}, 1)
+	go func() {
+		for {
+			c, err := ln.Accept()
+			if err != nil {
+				return
+			}
+			line, _ := bufio.NewReader(io.LimitReader(c, 64)).ReadString('\n')
+			c.Close()
+			if strings.TrimSpace(line) == "show" {
+				select {
+				case show <- struct{}{}:
+				default:
+				}
+			}
+		}
+	}()
+
 	self, err := os.Executable()
 	if err != nil {
 		self = "carddav-for-proton"
@@ -291,6 +333,8 @@ func cmdWindow() {
 	ui.Run(ui.Options{
 		Client:       control.NewClient(control.UnixDialer(controlSocketPath())),
 		StartCommand: self + " serve",
+		TrayOnly:     trayOnly,
+		Show:         show,
 	})
 }
 
