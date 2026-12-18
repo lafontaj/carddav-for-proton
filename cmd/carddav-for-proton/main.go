@@ -142,8 +142,13 @@ func cmdLogin(e *engine.Engine, slug, name string) error {
 		return err
 	}
 
-	fmt.Println(i18n.N("Signed in. %d contact can be read.", "Signed in. %d contacts can be read.",
-		res.Contacts, res.Contacts))
+	if res.Account != "" {
+		fmt.Println(i18n.N("Signed in to %s. %d contact can be read.", "Signed in to %s. %d contacts can be read.",
+			res.Contacts, res.Account, res.Contacts))
+	} else {
+		fmt.Println(i18n.N("Signed in. %d contact can be read.", "Signed in. %d contacts can be read.",
+			res.Contacts, res.Contacts))
+	}
 	fmt.Println(i18n.T("Book %q (%s) added.", res.Slug, res.Name))
 	fmt.Println()
 	return cmdInfo(e)
@@ -175,7 +180,7 @@ func cmdInfo(e *engine.Engine) error {
 		if b.Writable {
 			state = i18n.T("writable")
 		}
-		fmt.Printf("  %-12s %-24s %s\n", b.Slug, b.Name, state)
+		fmt.Printf("  %-12s %-24s %-10s %s\n", b.Slug, b.Name, state, b.Account)
 	}
 	fmt.Println(i18n.T("Settings file: %s", e.ConfigPath))
 	return nil
@@ -268,11 +273,21 @@ func cmdStatus() error {
 		fmt.Println(i18n.T("No book yet."))
 	}
 	for _, b := range st.Books {
-		state := i18n.T("read-only")
+		access := i18n.T("read-only")
 		if b.Writable {
-			state = i18n.T("writable")
+			access = i18n.T("writable")
 		}
-		fmt.Printf("  %-12s %-24s %s\n", b.Slug, b.Name, state)
+		fmt.Printf("  %-12s %-24s %-10s %s\n", b.Slug, b.Name, access, b.Account)
+		switch b.State {
+		case engine.BookReady:
+			fmt.Println("      " + i18n.N("served, %d contact", "served, %d contacts", b.Contacts, b.Contacts))
+		case engine.BookPreparing:
+			fmt.Println("      " + i18n.T("preparing: loading the contacts"))
+		case engine.BookFailed:
+			fmt.Println("      " + i18n.T("not served: %s", b.Error))
+		default:
+			fmt.Println("      " + i18n.T("waiting for the service"))
+		}
 	}
 	if st.TrashDays > 0 {
 		fmt.Println(i18n.N("Copies of deleted contacts are removed after %d day.", "Copies of deleted contacts are removed after %d days.", st.TrashDays, st.TrashDays))

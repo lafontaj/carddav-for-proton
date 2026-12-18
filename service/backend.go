@@ -85,6 +85,9 @@ type Backend struct {
 	Workers int
 	// Trash, when set, lets writable books delete contacts.
 	Trash Trash
+	// OnWarm, when set, learns that Warm finished with a book: err is
+	// nil when its index is built.
+	OnWarm func(book string, err error)
 }
 
 var _ carddav.Backend = (*Backend)(nil)
@@ -154,6 +157,24 @@ func (b *Backend) book(slug string) (*bookState, bool) {
 	defer b.mu.RUnlock()
 	bs, ok := b.books[slug]
 	return bs, ok
+}
+
+// Contacts returns how many contacts a book holds, and false while its
+// index is being built or the book is not served. It never waits for
+// a refresh in progress.
+func (b *Backend) Contacts(slug string) (int, bool) {
+	bs, ok := b.book(slug)
+	if !ok {
+		return 0, false
+	}
+	if !bs.mu.TryLock() {
+		return 0, false
+	}
+	defer bs.mu.Unlock()
+	if !bs.loaded {
+		return 0, false
+	}
+	return len(bs.byID), true
 }
 
 // served returns the served books in order.

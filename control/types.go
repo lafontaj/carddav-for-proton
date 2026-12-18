@@ -10,11 +10,17 @@ type Status struct {
 	Books     []Book `json:"books"`
 }
 
-// Book is one book of the settings.
+// Book is one book of the settings, with where it stands in the
+// service. State is one of the engine.Book… states; Error, when the book
+// is not served, is worded for the user.
 type Book struct {
 	Slug     string `json:"slug"`
 	Name     string `json:"name"`
 	Writable bool   `json:"writable"`
+	Account  string `json:"account,omitempty"`
+	State    string `json:"state"`
+	Error    string `json:"error,omitempty"`
+	Contacts int    `json:"contacts,omitempty"`
 }
 
 // Thunderbird is what to enter in Thunderbird to add the books.
@@ -103,6 +109,7 @@ type LoginStatus struct {
 	URL      string `json:"url"`
 	Slug     string `json:"slug"`
 	Name     string `json:"name,omitempty"`
+	Account  string `json:"account,omitempty"`
 	Contacts int    `json:"contacts,omitempty"`
 	Error    string `json:"error,omitempty"`
 }

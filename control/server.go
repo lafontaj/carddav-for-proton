@@ -121,9 +121,17 @@ func (s *Server) status(w http.ResponseWriter, _ *http.Request) {
 		writeError(w, err)
 		return
 	}
+	states, _ := s.engine.BookStates()
 	st := Status{Version: engine.AppVersion, Listen: cfg.Listen, TrashDays: cfg.TrashKeepDays(), Books: []Book{}}
 	for _, b := range cfg.Books {
-		st.Books = append(st.Books, Book{Slug: b.Slug, Name: b.Name, Writable: b.Writable})
+		book := Book{Slug: b.Slug, Name: b.Name, Writable: b.Writable, Account: b.Account, State: engine.BookPending}
+		if bs, ok := states[b.Slug]; ok {
+			book.State, book.Error, book.Contacts = bs.State, bs.Error, bs.Contacts
+			if bs.Account != "" {
+				book.Account = bs.Account
+			}
+		}
+		st.Books = append(st.Books, book)
 	}
 	writeJSON(w, http.StatusOK, st)
 }
@@ -298,6 +306,7 @@ func (s *Server) loginStart(w http.ResponseWriter, r *http.Request) {
 		default:
 			st.status.State = LoginDone
 			st.status.Name = res.Name
+			st.status.Account = res.Account
 			st.status.Contacts = res.Contacts
 		}
 		// Forget the sign-in a while after it ended.

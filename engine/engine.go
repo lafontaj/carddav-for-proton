@@ -60,6 +60,10 @@ type Engine struct {
 
 	// resume replaces the opening of a session at Proton, in tests.
 	resume resumeFunc
+
+	// live is the running service, if this process runs one.
+	liveMu sync.Mutex
+	live   *reloader
 }
 
 // changes returns the channel on which the running service learns that

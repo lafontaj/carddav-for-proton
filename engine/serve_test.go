@@ -53,7 +53,7 @@ func startLive(t *testing.T, books ...BookConfig) *liveTest {
 		l.mu.Lock()
 		l.opened[slug]++
 		l.mu.Unlock()
-		return &liveBook{account: core.NewAccount(coretest.NewFakeContacts(), keys), uid: sess.UID}, nil
+		return &liveBook{account: core.NewAccount(coretest.NewFakeContacts(), keys), uid: sess.UID, email: slug + "@example.com"}, nil
 	}
 	for _, b := range books {
 		saveSession(t, e, b.Slug, "uid-1")
@@ -189,4 +189,59 @@ func TestBookWithoutSessionIsLeftOut(t *testing.T) {
 		t.Fatal(err)
 	}
 	l.waitFor(t, "book ghost: not served")
+}
+
+// waitState waits until a book reaches the wanted state.
+func (l *liveTest) waitState(t *testing.T, slug, want string) BookState {
+	t.Helper()
+	deadline := time.Now().Add(5 * time.Second)
+	var last BookState
+	for time.Now().Before(deadline) {
+		states, ok := l.e.BookStates()
+		if ok {
+			last = states[slug]
+			if last.State == want {
+				return last
+			}
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	t.Fatalf("book %s stays %+v, want %s", slug, last, want)
+	return last
+}
+
+func TestBookStates(t *testing.T) {
+	l := startLive(t, BookConfig{Slug: "home"})
+	st := l.waitState(t, "home", BookReady)
+	if st.Account != "home@example.com" || st.Error != "" {
+		t.Fatalf("%+v", st)
+	}
+
+	if err := l.e.update(func(c *Config) error { c.SetBook(BookConfig{Slug: "ghost", Account: "ghost@example.com"}); return nil }); err != nil {
+		t.Fatal(err)
+	}
+	ghost := l.waitState(t, "ghost", BookFailed)
+	if ghost.Error == "" || ghost.Account != "ghost@example.com" {
+		t.Fatalf("%+v", ghost)
+	}
+
+	if _, err := l.e.Logout(context.Background(), "ghost"); err != nil {
+		t.Fatal(err)
+	}
+	deadline := time.Now().Add(5 * time.Second)
+	for time.Now().Before(deadline) {
+		states, _ := l.e.BookStates()
+		if _, ok := states["ghost"]; !ok {
+			return
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	t.Fatal("state of a removed book kept")
+}
+
+func TestNoStatesWithoutAService(t *testing.T) {
+	e := newTestEngine(t, BookConfig{Slug: "home"})
+	if _, ok := e.BookStates(); ok {
+		t.Fatal("states reported without a running service")
+	}
 }

@@ -21,6 +21,8 @@ import (
 // liveBook is a book whose session is open.
 type liveBook struct {
 	account *core.Account
+	// email is the address of the Proton account; empty when unknown.
+	email string
 	// close ends the session's client; nil for a test account.
 	close func()
 
@@ -104,6 +106,26 @@ func (e *Engine) Serve(ctx context.Context) error {
 	r := &reloader{e: e, backend: backend, resume: resume, listen: cfg.Listen,
 		addr: listener.Addr().String(), live: map[string]*liveBook{}}
 	defer r.closeAll()
+	backend.OnWarm = func(book string, err error) {
+		r.states.update(book, func(st *BookState) {
+			if err != nil {
+				st.State, st.Error = BookFailed, i18n.T("the contacts could not be read: %v", err)
+				return
+			}
+			st.State, st.Error = BookReady, ""
+			if n, ok := backend.Contacts(book); ok {
+				st.Contacts = n
+			}
+		})
+	}
+	e.liveMu.Lock()
+	e.live = r
+	e.liveMu.Unlock()
+	defer func() {
+		e.liveMu.Lock()
+		e.live = nil
+		e.liveMu.Unlock()
+	}()
 	r.apply(ctx, cfg)
 
 	// Remove old copies from the trash now, then once a day.
@@ -174,6 +196,7 @@ type reloader struct {
 	addr    string // the address actually served
 	live    map[string]*liveBook
 	served  map[string]BookConfig
+	states  states
 }
 
 // apply opens the sessions of new books, replaces those signed in again,
@@ -203,8 +226,10 @@ func (r *reloader) apply(ctx context.Context, cfg *Config) {
 			lb, err = r.resume(ctx, b.Slug)
 			if err != nil {
 				e.logf("%s", i18n.T("book %s: not served: %v", b.Slug, err))
+				r.states.set(b.Slug, BookState{State: BookFailed, Error: err.Error()})
 				continue
 			}
+			r.states.set(b.Slug, BookState{State: BookPreparing, Account: lb.email})
 		}
 		next[b.Slug] = lb
 		nextServed[b.Slug] = b
@@ -248,6 +273,15 @@ func (r *reloader) apply(ctx context.Context, cfg *Config) {
 		}
 	}
 	r.live, r.served = next, nextServed
+	inSettings := map[string]bool{}
+	for _, b := range cfg.Books {
+		inSettings[b.Slug] = true
+	}
+	for slug := range r.states.snapshot() {
+		if !inSettings[slug] {
+			r.states.remove(slug)
+		}
+	}
 
 	switch {
 	case len(books) == 0 && (first || removed > 0):
@@ -305,6 +339,9 @@ func (e *Engine) resumeProton(ctx context.Context, m *proton.Manager, slug strin
 	if err != nil {
 		c.Close()
 		return nil, err
+	}
+	if user, err := c.GetUser(ctx); err == nil {
+		lb.email = user.Email
 	}
 	lb.account = core.NewAccount(c, keys)
 	return lb, nil

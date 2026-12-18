@@ -261,6 +261,9 @@ func (b *Backend) Warm(ctx context.Context, slugs ...string) {
 
 		if err != nil {
 			b.logf("book %s: index not built: %v", slug, err)
+			if b.OnWarm != nil {
+				b.OnWarm(slug, err)
+			}
 			continue
 		}
 		indexed := time.Since(start).Round(100 * time.Millisecond)
@@ -271,6 +274,9 @@ func (b *Backend) Warm(ctx context.Context, slugs ...string) {
 
 		b.logf("book %s: %d contacts ready in %s (index %s, %d read from Proton in all, %d for the index)",
 			slug, n, total, indexed, bs.fetches.Load()-before, indexFetches)
+		if b.OnWarm != nil {
+			b.OnWarm(slug, nil)
+		}
 	}
 }
 

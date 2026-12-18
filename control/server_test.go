@@ -67,10 +67,15 @@ func card(name string) vcard.Card {
 }
 
 func TestStatusListsTheBooks(t *testing.T) {
-	f := newFixture(t, engine.BookConfig{Slug: "home", Name: "Proton Home", Writable: true})
+	f := newFixture(t, engine.BookConfig{Slug: "home", Name: "Proton Home", Writable: true, Account: "user1@example.com"})
 	st, err := f.client.Status(context.Background())
 	if err != nil {
 		t.Fatal(err)
+	}
+	// No service runs in this test: the book is still pending, and its
+	// account comes from the settings.
+	if b := st.Books[0]; b.State != engine.BookPending || b.Account != "user1@example.com" {
+		t.Fatalf("%+v", b)
 	}
 	if st.Version != engine.AppVersion || st.TrashDays != engine.DefaultTrashDays {
 		t.Fatalf("%+v", st)
@@ -200,7 +205,7 @@ func (p *fakeLogin) Finish(ctx context.Context) (*engine.LoginResult, error) {
 		if err != nil {
 			return nil, err
 		}
-		return &engine.LoginResult{Slug: "home", Name: "Proton Home", Contacts: 204}, nil
+		return &engine.LoginResult{Slug: "home", Name: "Proton Home", Account: "user1@example.com", Contacts: 204}, nil
 	case <-ctx.Done():
 		return nil, ctx.Err()
 	}
@@ -240,7 +245,7 @@ func TestLoginIsFollowedToTheEnd(t *testing.T) {
 	}
 	p.approve <- nil
 	done := waitState(t, f.client, st.ID, LoginDone)
-	if done.Contacts != 204 || done.Name != "Proton Home" {
+	if done.Contacts != 204 || done.Name != "Proton Home" || done.Account != "user1@example.com" {
 		t.Fatalf("%+v", done)
 	}
 }

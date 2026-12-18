@@ -18,6 +18,9 @@ const DefaultListen = "127.0.0.1:1085"
 type BookConfig struct {
 	Slug string `json:"slug"`
 	Name string `json:"name"`
+	// Account is the address of the Proton account, read when signing
+	// in, so that one can tell which account a book shows.
+	Account string `json:"account,omitempty"`
 	// Writable lets Thunderbird create and change contacts. Off by
 	// default; deleting stays refused either way.
 	Writable bool `json:"writable,omitempty"`
@@ -125,11 +128,14 @@ func (c *Config) Book(slug string) (BookConfig, bool) {
 }
 
 // SetBook adds the book, or renames it if it exists, keeping whether it
-// is writable.
+// is writable. An empty account keeps the one already known.
 func (c *Config) SetBook(b BookConfig) {
 	for i := range c.Books {
 		if c.Books[i].Slug == b.Slug {
 			c.Books[i].Name = b.Name
+			if b.Account != "" {
+				c.Books[i].Account = b.Account
+			}
 			return
 		}
 	}

@@ -46,8 +46,11 @@ func (e *Engine) BeginLogin(ctx context.Context, slug, name string) (*Login, err
 
 // LoginResult describes a completed sign-in.
 type LoginResult struct {
-	Slug     string
-	Name     string
+	Slug string
+	Name string
+	// Account is the address of the Proton account signed in; empty
+	// when Proton did not give it.
+	Account  string
 	Contacts int
 }
 
@@ -90,6 +93,13 @@ func (l *Login) Finish(ctx context.Context) (*LoginResult, error) {
 		return nil, wrap(err, "signed in, but the contacts cannot be read; the session was closed")
 	}
 
+	// Which account signed in, so that the user can check it is the
+	// intended one. Not knowing it does not stop the sign-in.
+	account := ""
+	if user, err := c.GetUser(ctx); err == nil {
+		account = user.Email
+	}
+
 	// Close the previous session of this book at Proton, if any.
 	if old, err := e.Secrets.Session(l.slug); err == nil {
 		oc := m.NewClient(old.UID, old.AccessToken, old.RefreshToken)
@@ -106,7 +116,7 @@ func (l *Login) Finish(ctx context.Context) (*LoginResult, error) {
 	}
 
 	err = e.update(func(cfg *Config) error {
-		cfg.SetBook(BookConfig{Slug: l.slug, Name: l.name})
+		cfg.SetBook(BookConfig{Slug: l.slug, Name: l.name, Account: account})
 		return nil
 	})
 	if err != nil {
@@ -117,5 +127,5 @@ func (l *Login) Finish(ctx context.Context) (*LoginResult, error) {
 		return nil, wrap(err, "could not create the local password")
 	}
 
-	return &LoginResult{Slug: l.slug, Name: l.name, Contacts: len(entries)}, nil
+	return &LoginResult{Slug: l.slug, Name: l.name, Account: account, Contacts: len(entries)}, nil
 }
