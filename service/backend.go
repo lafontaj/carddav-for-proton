@@ -133,8 +133,11 @@ func (b *Backend) addressBook(book *Book) carddav.AddressBook {
 	}
 }
 
-// needCard tells whether the request asks for the vCard itself, as
-// opposed to metadata such as the ETag only.
+// needCard tells whether a listing must carry the vCards. go-webdav hands
+// an empty request both when no card is wanted (PROPFIND for ETags) and
+// when an empty <address-data/> asks for the whole card (RFC 6352,
+// section 10.4), so it is only trusted for listings, where clients ask for
+// ETags; fetching one contact always returns its card.
 func needCard(req *carddav.AddressDataRequest) bool {
 	return req != nil && (req.AllProp || len(req.Props) > 0)
 }
@@ -197,12 +200,13 @@ func (b *Backend) fetch(ctx context.Context, book *Book, id string, withCard boo
 	}, nil
 }
 
-func (b *Backend) GetAddressObject(ctx context.Context, p string, req *carddav.AddressDataRequest) (*carddav.AddressObject, error) {
+func (b *Backend) GetAddressObject(ctx context.Context, p string, _ *carddav.AddressDataRequest) (*carddav.AddressObject, error) {
 	book, id, ok := b.objectAt(p)
 	if !ok {
 		return nil, errNotFound
 	}
-	return b.fetch(ctx, book, id, needCard(req))
+	// Always with the card: see needCard.
+	return b.fetch(ctx, book, id, true)
 }
 
 func (b *Backend) listObjects(ctx context.Context, p string, withCard bool) ([]carddav.AddressObject, error) {

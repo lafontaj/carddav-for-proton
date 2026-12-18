@@ -2,9 +2,12 @@ package service_test
 
 import (
 	"context"
+	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/ProtonMail/go-proton-api"
@@ -29,6 +32,14 @@ type fixture struct {
 	fake   *coretest.FakeContacts
 	ids    []string
 	probs  []core.Problem
+	logMu  sync.Mutex
+	logs   []string
+}
+
+func (f *fixture) logf(format string, args ...any) {
+	f.logMu.Lock()
+	defer f.logMu.Unlock()
+	f.logs = append(f.logs, fmt.Sprintf(format, args...))
 }
 
 func mustKeyRing(t *testing.T, name string) *crypto.KeyRing {
@@ -87,7 +98,7 @@ func newFixture(t *testing.T) *fixture {
 	}
 	backend.OnProblem = func(_, _ string, p []core.Problem) { f.probs = append(f.probs, p...) }
 
-	f.server = httptest.NewServer(service.Handler(backend, testUser, testPass))
+	f.server = httptest.NewServer(service.Handler(backend, testUser, testPass, f.logf))
 	t.Cleanup(f.server.Close)
 
 	f.client, err = carddav.NewClient(webdav.HTTPClientWithBasicAuth(f.server.Client(), testUser, testPass), f.server.URL)
@@ -309,5 +320,60 @@ func TestBookSlugsAreValidated(t *testing.T) {
 		&service.Book{Slug: "x", Account: acc},
 	); err == nil {
 		t.Error("duplicate slug accepted")
+	}
+}
+
+// TestMultigetWithEmptyAddressData sends the request Thunderbird sends: an
+// empty <address-data/>, which asks for the whole card (RFC 6352, 10.4).
+func TestMultigetWithEmptyAddressData(t *testing.T) {
+	f := newFixture(t)
+
+	body := `<?xml version="1.0" encoding="utf-8"?>
+<C:addressbook-multiget xmlns:D="DAV:" xmlns:C="urn:ietf:params:xml:ns:carddav">
+  <D:prop><D:getetag/><C:address-data/></D:prop>
+  <D:href>/principal/books/first/` + f.ids[0] + `.vcf</D:href>
+  <D:href>/principal/books/first/` + f.ids[1] + `.vcf</D:href>
+</C:addressbook-multiget>`
+
+	req, err := http.NewRequest("REPORT", f.server.URL+"/principal/books/first/", strings.NewReader(body))
+	if err != nil {
+		t.Fatal(err)
+	}
+	req.SetBasicAuth(testUser, testPass)
+	req.Header.Set("Content-Type", "application/xml; charset=utf-8")
+	req.Header.Set("Depth", "1")
+
+	res, err := f.server.Client().Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer res.Body.Close()
+	out, err := io.ReadAll(res.Body)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if res.StatusCode != http.StatusMultiStatus {
+		t.Fatalf("status = %d, want 207; body: %s", res.StatusCode, out)
+	}
+	for _, want := range []string{"FN:Ada Example", "FN:Bob Example", "TEL:+1 555 0100"} {
+		if !strings.Contains(string(out), want) {
+			t.Errorf("response lacks %q", want)
+		}
+	}
+
+	f.logMu.Lock()
+	defer f.logMu.Unlock()
+	found := false
+	for _, l := range f.logs {
+		if strings.Contains(l, "REPORT /principal/books/first/") && strings.Contains(l, "report=addressbook-multiget") && strings.Contains(l, "status=207") {
+			found = true
+		}
+		if strings.Contains(l, "Ada") || strings.Contains(l, "example.com") {
+			t.Errorf("contact data in the log: %s", l)
+		}
+	}
+	if !found {
+		t.Errorf("multiget not logged as expected: %q", f.logs)
 	}
 }
