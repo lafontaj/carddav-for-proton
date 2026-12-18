@@ -49,6 +49,12 @@ type Engine struct {
 	// of the settings made by another program; 0 means
 	// DefaultCheckEvery.
 	CheckEvery time.Duration
+	// RetryEvery is how often a book that could not be served is tried
+	// again; 0 means DefaultRetryEvery.
+	RetryEvery time.Duration
+	// KeyringEvery is how often a locked keyring is asked again; 0
+	// means DefaultKeyringEvery.
+	KeyringEvery time.Duration
 
 	// mu serialises the changes to the settings file.
 	mu sync.Mutex
@@ -64,6 +70,10 @@ type Engine struct {
 	// password is what the running service checks.
 	pwMu     sync.Mutex
 	password string
+
+	// note is what the running service waits for.
+	noteMu sync.Mutex
+	note   string
 
 	// live is the running service, if this process runs one.
 	liveMu sync.Mutex

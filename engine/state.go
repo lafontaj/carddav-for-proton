@@ -101,3 +101,19 @@ func (e *Engine) BookStates() (map[string]BookState, bool) {
 	}
 	return out, true
 }
+
+// setNote sets what the service says it is waiting for; empty when
+// nothing.
+func (e *Engine) setNote(note string) {
+	e.noteMu.Lock()
+	defer e.noteMu.Unlock()
+	e.note = note
+}
+
+// Note returns what the running service waits for, worded for the user;
+// empty when nothing.
+func (e *Engine) Note() string {
+	e.noteMu.Lock()
+	defer e.noteMu.Unlock()
+	return e.note
+}

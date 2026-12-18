@@ -33,7 +33,7 @@ func (e *Engine) BeginLogin(ctx context.Context, slug, name string) (*Login, err
 	if name == "" {
 		name = i18n.T("Proton %s", slug)
 	}
-	if _, err := e.Config(); err != nil {
+	if _, err := e.ensureConfig(); err != nil {
 		return nil, err
 	}
 

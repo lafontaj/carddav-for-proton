@@ -215,6 +215,10 @@ func (w *window) showNotRunning(notRunning bool) {
 
 func (w *window) showStatus(st *control.Status) {
 	w.showNotRunning(false)
+	if st.Note != "" {
+		w.banner.SetText(st.Note)
+		w.bannerBox.Show()
+	}
 	w.addButton.Enable()
 	w.serviceTxt.SetText(i18n.T("The service is running (%s).\nThunderbird reaches it at http://%s/.", st.Version, st.Listen))
 	w.trash.setBooks(st.Books, st.TrashDays)

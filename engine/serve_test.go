@@ -284,3 +284,47 @@ func TestPasswordChangedByAnotherProgram(t *testing.T) {
 	}
 	t.Fatal("the running service kept the old password")
 }
+
+// A book whose session could not be opened is tried again.
+func TestFailedBookIsTriedAgain(t *testing.T) {
+	e := newTestEngine(t, BookConfig{Slug: "home"})
+	cfg, _ := e.Config()
+	cfg.Listen = "127.0.0.1:0"
+	if err := cfg.Save(e.ConfigPath); err != nil {
+		t.Fatal(err)
+	}
+	e.CheckEvery = 20 * time.Millisecond
+	e.RetryEvery = 50 * time.Millisecond
+	saveSession(t, e, "home", "uid-1")
+
+	kr, err := coretest.NewKeyRing("user")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var mu sync.Mutex
+	attempts := 0
+	e.resume = func(_ context.Context, slug string) (*liveBook, error) {
+		mu.Lock()
+		defer mu.Unlock()
+		attempts++
+		if attempts == 1 {
+			return nil, fmt.Errorf("network down")
+		}
+		return &liveBook{account: core.NewAccount(coretest.NewFakeContacts(), &core.Keys{User: kr, Decrypt: kr}), uid: "uid-1"}, nil
+	}
+
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan error, 1)
+	go func() { done <- e.Serve(ctx) }()
+	defer func() { cancel(); <-done }()
+
+	deadline := time.Now().Add(5 * time.Second)
+	for time.Now().Before(deadline) {
+		if states, ok := e.BookStates(); ok && states["home"].State == BookReady {
+			return
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	states, _ := e.BookStates()
+	t.Fatalf("book not served after a retry: %+v", states["home"])
+}

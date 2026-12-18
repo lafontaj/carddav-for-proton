@@ -53,14 +53,16 @@ const DefaultCheckEvery = 2 * time.Second
 // waiting for the first. A book whose session cannot be resumed is
 // reported and left out; the others are served.
 func (e *Engine) Serve(ctx context.Context) error {
-	cfg, err := e.Config()
+	cfg, err := e.ensureConfig()
 	if err != nil {
 		return err
 	}
 
-	password, err := e.Secrets.LocalPassword()
+	// Started before the session opens (systemd's linger), the service
+	// waits for the keyring to be unlocked rather than stopping.
+	password, err := e.waitForKeyring(ctx)
 	if err != nil {
-		return wrap(err, "local password")
+		return err
 	}
 	e.pwMu.Lock()
 	e.password = password
@@ -97,7 +99,7 @@ func (e *Engine) Serve(ctx context.Context) error {
 
 	listener, err := net.Listen("tcp", cfg.Listen)
 	if err != nil {
-		return err
+		return listenError(cfg.Listen, err)
 	}
 	srv := &http.Server{
 		Handler:           service.HandlerWithPassword(backend, LocalUser, e.currentPassword, e.logf),
@@ -156,6 +158,15 @@ func (e *Engine) Serve(ctx context.Context) error {
 	defer tick.Stop()
 	seen := fileStamp(e.ConfigPath)
 
+	// A book that could not be served, after a network outage for
+	// instance, is tried again now and then.
+	retryEvery := e.RetryEvery
+	if retryEvery <= 0 {
+		retryEvery = DefaultRetryEvery
+	}
+	retry := time.NewTicker(retryEvery)
+	defer retry.Stop()
+
 	for {
 		select {
 		case err := <-errc:
@@ -168,6 +179,10 @@ func (e *Engine) Serve(ctx context.Context) error {
 		case <-e.changes():
 		case <-tick.C:
 			if now := fileStamp(e.ConfigPath); now == seen {
+				continue
+			}
+		case <-retry.C:
+			if !r.hasFailed() {
 				continue
 			}
 		}
@@ -183,6 +198,44 @@ func (e *Engine) Serve(ctx context.Context) error {
 			continue
 		}
 		r.apply(ctx, cfg)
+	}
+}
+
+// DefaultRetryEvery is how often a book that could not be served is
+// tried again.
+const DefaultRetryEvery = 5 * time.Minute
+
+// DefaultKeyringEvery is how often the service asks again for a locked
+// keyring.
+const DefaultKeyringEvery = 30 * time.Second
+
+// waitForKeyring reads the local password, waiting as long as the
+// keyring cannot be read.
+func (e *Engine) waitForKeyring(ctx context.Context) (string, error) {
+	every := e.KeyringEvery
+	if every <= 0 {
+		every = DefaultKeyringEvery
+	}
+	waited := false
+	for {
+		password, err := e.Secrets.LocalPassword()
+		if err == nil {
+			if waited {
+				e.logf("%s", i18n.T("keyring unlocked"))
+			}
+			return password, nil
+		}
+		if !waited {
+			e.logf("%s", i18n.T("waiting for the keyring to be unlocked: %v", err))
+			e.setNote(i18n.T("The service waits for the keyring to be unlocked, which happens when you sign in to your session."))
+			waited = true
+			defer e.setNote("")
+		}
+		select {
+		case <-ctx.Done():
+			return "", ctx.Err()
+		case <-time.After(every):
+		}
 	}
 }
 
@@ -299,11 +352,34 @@ func (r *reloader) apply(ctx context.Context, cfg *Config) {
 			len(books), len(books), r.addr))
 	}
 
+	// A served book whose contacts could not be read is read again.
+	warm := append([]string(nil), fresh...)
+	isFresh := map[string]bool{}
+	for _, slug := range fresh {
+		isFresh[slug] = true
+	}
+	for slug, st := range r.states.snapshot() {
+		if _, served := next[slug]; served && !isFresh[slug] && st.State == BookFailed {
+			r.states.update(slug, func(st *BookState) { st.State, st.Error = BookPreparing, "" })
+			warm = append(warm, slug)
+		}
+	}
+
 	// Build the new indexes and load their cards while already serving:
 	// requests arriving meanwhile wait for the index of their book.
-	if len(fresh) > 0 {
-		go r.backend.Warm(ctx, fresh...)
+	if len(warm) > 0 {
+		go r.backend.Warm(ctx, warm...)
 	}
+}
+
+// hasFailed tells whether a book of the settings is not served.
+func (r *reloader) hasFailed() bool {
+	for _, st := range r.states.snapshot() {
+		if st.State == BookFailed {
+			return true
+		}
+	}
+	return false
 }
 
 func (r *reloader) closeAll() {

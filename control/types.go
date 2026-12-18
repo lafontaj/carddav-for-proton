@@ -4,7 +4,10 @@ import "time"
 
 // Status describes the running service.
 type Status struct {
-	Version   string `json:"version"`
+	Version string `json:"version"`
+	// Note, when set, is what the service waits for, worded for the
+	// user.
+	Note      string `json:"note,omitempty"`
 	Listen    string `json:"listen"`
 	TrashDays int    `json:"trash_days"`
 	Books     []Book `json:"books"`
@@ -112,4 +115,10 @@ type LoginStatus struct {
 	Account  string `json:"account,omitempty"`
 	Contacts int    `json:"contacts,omitempty"`
 	Error    string `json:"error,omitempty"`
+}
+
+// ListenRequest changes the address of the service, used from its next
+// start.
+type ListenRequest struct {
+	Listen string `json:"listen"`
 }
