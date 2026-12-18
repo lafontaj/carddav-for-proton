@@ -349,3 +349,12 @@ func (a *Account) Create(ctx context.Context, card vcard.Card) (Entry, error) {
 
 	return Entry{ID: r.Contact.ID, ETag: ETag(r.Contact.ContactMetadata)}, nil
 }
+
+// Delete removes a contact at Proton. Keeping a copy first is the
+// caller's job.
+func (a *Account) Delete(ctx context.Context, contactID string) error {
+	if err := a.api.DeleteContacts(ctx, proton.DeleteContactsReq{IDs: []string{contactID}}); err != nil {
+		return writeError(err)
+	}
+	return nil
+}

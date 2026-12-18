@@ -31,6 +31,11 @@ type FakeContacts struct {
 	// Updates counts accepted UpdateContact calls.
 	Updates int
 
+	// Deletes counts deleted contacts; FailDelete, when set, makes
+	// DeleteContacts fail.
+	Deletes    int
+	FailDelete error
+
 	// Keys, when set, lets the fake check signatures and open encrypted
 	// cards, as Proton does with the account's keys.
 	Keys *crypto.KeyRing
@@ -357,4 +362,19 @@ func (f *FakeContacts) uidTaken(uid, except string) bool {
 func (f *FakeContacts) Cards(id string) proton.Cards {
 	c, _ := f.peek(id)
 	return c.Cards
+}
+
+// DeleteContacts removes contacts. Unknown IDs are ignored, and the call
+// can be made to fail with FailDelete.
+func (f *FakeContacts) DeleteContacts(_ context.Context, req proton.DeleteContactsReq) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.FailDelete != nil {
+		return f.FailDelete
+	}
+	for _, id := range req.IDs {
+		delete(f.contacts, id)
+	}
+	f.Deletes += len(req.IDs)
+	return nil
 }

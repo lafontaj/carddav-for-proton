@@ -8,7 +8,8 @@
 // without harm.
 //
 // A book is read-only unless it is marked writable. In a writable book,
-// clients can create and change contacts; deleting stays refused.
+// clients can create and change contacts, and delete them when a trash
+// keeps a copy of each deleted contact.
 package service
 
 import (
@@ -17,6 +18,7 @@ import (
 	"fmt"
 	"net/http"
 	"strings"
+	"time"
 
 	"github.com/emersion/go-vcard"
 	"github.com/emersion/go-webdav"
@@ -45,9 +47,18 @@ type Book struct {
 	Name string
 	// Account reads the contacts.
 	Account *core.Account
-	// Writable lets clients change contacts. Deletions are refused even
-	// then, until their effect at Proton has been checked.
+	// Writable lets clients create, change and delete contacts. A
+	// deletion goes through only when the backend has a Trash to keep a
+	// copy in.
 	Writable bool
+}
+
+// Trash keeps a copy of every contact deleted through the service, so
+// that it can be restored by importing the copy. Save must have written
+// the copy for good when it returns without error.
+type Trash interface {
+	Save(book string, card vcard.Card, deletedAt time.Time) (string, error)
+	Discard(path string) error
 }
 
 // ProblemFunc receives the problems found while decoding a contact. The
@@ -68,6 +79,8 @@ type Backend struct {
 	// Workers is how many contacts are fetched at a time; 0 means
 	// DefaultWorkers.
 	Workers int
+	// Trash, when set, lets writable books delete contacts.
+	Trash Trash
 }
 
 var _ carddav.Backend = (*Backend)(nil)
@@ -414,13 +427,64 @@ func (b *Backend) PutAddressObject(ctx context.Context, p string, card vcard.Car
 	return &carddav.AddressObject{Path: objectPath(bs.Slug, name), ETag: etag}, nil
 }
 
-func (b *Backend) DeleteAddressObject(_ context.Context, p string) error {
-	bs, _, ok := b.objectAt(p)
+// DeleteAddressObject deletes a contact in a writable book, after keeping
+// a copy of its latest version in the trash. Nothing is deleted when the
+// copy cannot be written, nor when a card of the contact cannot be read,
+// since the copy would then be incomplete.
+func (b *Backend) DeleteAddressObject(ctx context.Context, p string) error {
+	bs, name, ok := b.objectAt(p)
 	if !ok {
 		return errNotFound
 	}
 	if !bs.Writable {
 		return errReadOnly
 	}
-	return errNoDelete
+	if b.Trash == nil {
+		return errNoDelete
+	}
+
+	bs.mu.Lock()
+	defer bs.mu.Unlock()
+
+	if err := b.refresh(ctx, bs); err != nil {
+		return httpError(err)
+	}
+	id, ok := bs.byName[name]
+	if !ok {
+		return errNotFound
+	}
+
+	// The latest version, straight from Proton.
+	got, err := bs.Account.Get(ctx, id)
+	if err != nil {
+		return httpError(err)
+	}
+	for _, pr := range got.Problems {
+		if pr.Code == core.CodeDecrypt || pr.Code == core.CodeParse {
+			b.logf("book %s: contact %s not deleted: a card cannot be read", bs.Slug, id)
+			return webdav.NewHTTPError(http.StatusConflict, errors.New("a card of this contact cannot be read"))
+		}
+	}
+
+	copyPath, err := b.Trash.Save(bs.Slug, got.Card, time.Now())
+	if err != nil {
+		b.logf("book %s: contact %s not deleted: no copy kept: %v", bs.Slug, id, err)
+		return webdav.NewHTTPError(http.StatusInternalServerError, err)
+	}
+
+	if err := bs.Account.Delete(ctx, id); err != nil {
+		// The contact is still at Proton: drop the copy, it would mislead.
+		if derr := b.Trash.Discard(copyPath); derr != nil {
+			b.logf("book %s: copy %s left in the trash: %v", bs.Slug, copyPath, derr)
+		}
+		b.logf("book %s: change refused: %v", bs.Slug, err)
+		return writeHTTPError(err)
+	}
+
+	b.logf("book %s: contact %s deleted, copy kept in %s", bs.Slug, id, copyPath)
+
+	if err := b.refresh(ctx, bs); err != nil {
+		b.logf("book %s: index not refreshed after a change: %v", bs.Slug, err)
+	}
+	return nil
 }

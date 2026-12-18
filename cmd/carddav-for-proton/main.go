@@ -7,6 +7,7 @@
 //	carddav-for-proton serve
 //	carddav-for-proton info
 //	carddav-for-proton write <book> on|off
+//	carddav-for-proton trash list|remove|empty|keep ...
 //	carddav-for-proton logout <book>
 //
 // login signs in through Proton's web page and keeps the session in the
@@ -14,8 +15,9 @@
 // needs; write lets Thunderbird change the contacts of a book, or stops
 // it; logout closes the session at Proton and forgets it.
 //
-// Books are read-only until writing is turned on. Deleting contacts is
-// refused in every case for now.
+// Books are read-only until writing is turned on. A contact deleted in a
+// writable book is first copied to a trash folder, from which it can be
+// restored by importing the copy.
 //
 // Every text meant for the user goes through i18n.T or i18n.N, so that it
 // can be translated later.
@@ -62,6 +64,10 @@ func usage() {
   carddav-for-proton serve                            run the service
   carddav-for-proton info                             show the Thunderbird settings
   carddav-for-proton write <book> on|off              let Thunderbird change contacts, or not
+  carddav-for-proton trash list <book>                show the copies of deleted contacts
+  carddav-for-proton trash remove <book> <n>...       remove the copies numbered n
+  carddav-for-proton trash empty <book> [days]        remove every copy, or those older than days
+  carddav-for-proton trash keep <days>                remove copies after days (0: never)
   carddav-for-proton logout <book>                    sign out and forget the book
 `))
 	os.Exit(2)
@@ -104,6 +110,8 @@ func main() {
 			usage()
 		}
 		err = cmdWrite(configPath, args[0], args[1] == "on")
+	case "trash":
+		err = cmdTrash(configPath, args)
 	case "logout":
 		if len(args) != 1 {
 			usage()
@@ -266,7 +274,7 @@ func cmdWrite(configPath, slug string, on bool) error {
 	}
 
 	if on {
-		fmt.Println(i18n.T("Book %q is now writable: Thunderbird can create and change its contacts. Deleting stays refused.", slug))
+		fmt.Println(i18n.T("Book %q is now writable: Thunderbird can create, change and delete its contacts. A deleted contact is first copied to the trash.", slug))
 	} else {
 		fmt.Println(i18n.T("Book %q is now read-only.", slug))
 	}
@@ -342,6 +350,10 @@ func cmdServe(configPath string, secrets *Secrets) error {
 	if err != nil {
 		return wrap(err, "cannot locate the cache folder")
 	}
+	trash, err := DefaultTrash()
+	if err != nil {
+		return wrap(err, "cannot locate the trash folder")
+	}
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
@@ -372,6 +384,7 @@ func cmdServe(configPath string, secrets *Secrets) error {
 		return err
 	}
 	backend.Store = store
+	backend.Trash = trash
 	backend.Logf = func(format string, args ...any) {
 		log.Print(translateBackendNote(format, args...))
 	}
@@ -397,6 +410,21 @@ func cmdServe(configPath string, secrets *Secrets) error {
 	// Build the indexes and load the cards while already listening:
 	// requests arriving meanwhile wait for the index of their book.
 	go backend.Warm(ctx)
+
+	// Remove old copies from the trash now, then once a day.
+	go func() {
+		purgeTrash(cfg, trash)
+		tick := time.NewTicker(24 * time.Hour)
+		defer tick.Stop()
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case <-tick.C:
+				purgeTrash(cfg, trash)
+			}
+		}
+	}()
 
 	select {
 	case err := <-errc:
@@ -438,6 +466,14 @@ func translateBackendNote(format string, args ...any) string {
 		return i18n.T("book %s: change refused: %v", args...)
 	case "book %s: index not refreshed after a change: %v":
 		return i18n.T("book %s: index not refreshed after a change: %v", args...)
+	case "book %s: contact %s deleted, copy kept in %s":
+		return i18n.T("book %s: contact %s deleted, copy kept in %s", args...)
+	case "book %s: contact %s not deleted: a card cannot be read":
+		return i18n.T("book %s: contact %s not deleted: a card cannot be read", args...)
+	case "book %s: contact %s not deleted: no copy kept: %v":
+		return i18n.T("book %s: contact %s not deleted: no copy kept: %v", args...)
+	case "book %s: copy %s left in the trash: %v":
+		return i18n.T("book %s: copy %s left in the trash: %v", args...)
 	}
 	return fmt.Sprintf(format, args...)
 }

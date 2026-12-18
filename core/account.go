@@ -25,6 +25,9 @@ type ContactsAPI interface {
 
 	// UpdateContact replaces the cards of a contact.
 	UpdateContact(ctx context.Context, contactID string, req proton.UpdateContactReq) (proton.Contact, error)
+
+	// DeleteContacts removes contacts.
+	DeleteContacts(ctx context.Context, req proton.DeleteContactsReq) error
 }
 
 // Entry identifies one contact and its current version.

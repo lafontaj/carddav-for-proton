@@ -28,6 +28,23 @@ type BookConfig struct {
 type Config struct {
 	Listen string       `json:"listen"`
 	Books  []BookConfig `json:"books"`
+	// TrashDays is how many days a deleted contact's copy is kept; 0
+	// keeps copies until the trash is emptied by hand. Unset means
+	// DefaultTrashDays.
+	TrashDays *int `json:"trash_days,omitempty"`
+}
+
+// TrashKeepDays returns how many days copies are kept; 0 means forever.
+func (c *Config) TrashKeepDays() int {
+	if c.TrashDays == nil {
+		return DefaultTrashDays
+	}
+	return *c.TrashDays
+}
+
+// SetTrashKeepDays sets how many days copies are kept; 0 means forever.
+func (c *Config) SetTrashKeepDays(days int) {
+	c.TrashDays = &days
 }
 
 var slugPattern = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,31}$`)
@@ -74,6 +91,9 @@ func LoadConfig(path string) (*Config, error) {
 func (c *Config) Validate() error {
 	if err := CheckLoopback(c.Listen); err != nil {
 		return err
+	}
+	if c.TrashDays != nil && *c.TrashDays < 0 {
+		return fmt.Errorf("trash_days cannot be negative")
 	}
 	seen := map[string]bool{}
 	for _, b := range c.Books {

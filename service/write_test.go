@@ -27,6 +27,11 @@ type writable struct {
 }
 
 func newWritable(t *testing.T) *writable {
+	return newWritableWithTrash(t, nil)
+}
+
+// newWritableWithTrash serves the book with a trash, when one is given.
+func newWritableWithTrash(t *testing.T, trash service.Trash) *writable {
 	t.Helper()
 	kr := mustKeyRing(t, "user")
 	fake := coretest.NewFakeContacts()
@@ -42,6 +47,7 @@ func newWritable(t *testing.T) *writable {
 	if err != nil {
 		t.Fatal(err)
 	}
+	backend.Trash = trash
 	w.server = httptest.NewServer(service.Handler(backend, testUser, testPass, nil))
 	t.Cleanup(w.server.Close)
 	return w
@@ -206,7 +212,7 @@ func TestProtonRefusalReachesTheClient(t *testing.T) {
 	}
 }
 
-func TestDeletingStaysRefusedInAWritableBook(t *testing.T) {
+func TestDeletingIsRefusedWithoutATrash(t *testing.T) {
 	w := newWritable(t)
 
 	r := w.do(t, http.MethodDelete, adaFile, "", nil)
