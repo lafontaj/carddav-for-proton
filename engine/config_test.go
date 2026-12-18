@@ -1,4 +1,4 @@
-package main
+package engine
 
 import (
 	"errors"
@@ -182,20 +182,20 @@ func TestIndexStoreRoundTrip(t *testing.T) {
 
 func TestBackendNotesAreWorded(t *testing.T) {
 	const ready = "book %s: %d contacts ready in %s (index %s, %d read from Proton in all, %d for the index)"
-	if got := translateBackendNote(ready, "home", 1, "1s", "0.5s", int64(1), int64(1)); !strings.HasPrefix(got, "book home: 1 contact ready in 1s") {
+	if got := backendNote(ready, "home", 1, "1s", "0.5s", int64(1), int64(1)); !strings.HasPrefix(got, "book home: 1 contact ready in 1s") {
 		t.Errorf("singular: %q", got)
 	}
-	if got := translateBackendNote(ready, "home", 204, "9s", "4s", int64(204), int64(204)); !strings.HasPrefix(got, "book home: 204 contacts ready in 9s") {
+	if got := backendNote(ready, "home", 204, "9s", "4s", int64(204), int64(204)); !strings.HasPrefix(got, "book home: 204 contacts ready in 9s") {
 		t.Errorf("plural: %q", got)
 	}
 	// A note with a missing argument must still be printed, not crash.
 	// The format goes through a variable so that go vet lets the test
 	// make this mistake on purpose.
 	format := ready
-	if got := translateBackendNote(format, "home"); got == "" {
+	if got := backendNote(format, "home"); got == "" {
 		t.Error("malformed note lost")
 	}
-	if got := translateBackendNote("unlisted %s", "x"); got != "unlisted x" {
+	if got := backendNote("unlisted %s", "x"); got != "unlisted x" {
 		t.Errorf("unlisted format: %q", got)
 	}
 }

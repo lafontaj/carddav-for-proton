@@ -3,11 +3,10 @@ package main
 import (
 	"errors"
 	"fmt"
-	"log"
 	"sort"
 	"strconv"
-	"time"
 
+	"github.com/lafontaj/carddav-for-proton/engine"
 	"github.com/lafontaj/carddav-for-proton/i18n"
 )
 
@@ -33,26 +32,11 @@ func parseSelection(args []string, n int) ([]int, error) {
 	return out, nil
 }
 
-func requireBook(cfg *Config, slug string) error {
-	if _, ok := cfg.Book(slug); !ok {
-		return errors.New(i18n.T("no book named %q", slug))
-	}
-	return nil
-}
-
 // cmdTrash handles: trash list <book> | trash remove <book> <n>... |
 // trash empty <book> [days] | trash keep <days>.
-func cmdTrash(configPath string, args []string) error {
+func cmdTrash(e *engine.Engine, args []string) error {
 	if len(args) == 0 {
 		usage()
-	}
-	cfg, err := LoadConfig(configPath)
-	if err != nil {
-		return err
-	}
-	trash, err := DefaultTrash()
-	if err != nil {
-		return err
 	}
 
 	switch args[0] {
@@ -60,10 +44,7 @@ func cmdTrash(configPath string, args []string) error {
 		if len(args) != 2 {
 			usage()
 		}
-		if err := requireBook(cfg, args[1]); err != nil {
-			return err
-		}
-		items, err := trash.List(args[1])
+		items, err := e.TrashList(args[1])
 		if err != nil {
 			return err
 		}
@@ -74,8 +55,12 @@ func cmdTrash(configPath string, args []string) error {
 		for i, it := range items {
 			fmt.Printf("%4d  %s  %s\n", i+1, it.DeletedAt.Format("2006-01-02 15:04"), it.Name)
 		}
-		fmt.Println(i18n.T("Folder: %s", trash.bookDir(args[1])))
+		fmt.Println(i18n.T("Folder: %s", e.Trash.BookDir(args[1])))
 		fmt.Println(i18n.T("To restore a contact, import its file into the book in Thunderbird."))
+		cfg, err := e.Config()
+		if err != nil {
+			return err
+		}
 		if days := cfg.TrashKeepDays(); days > 0 {
 			fmt.Println(i18n.N("Copies are removed after %d day.", "Copies are removed after %d days.", days, days))
 		} else {
@@ -86,10 +71,7 @@ func cmdTrash(configPath string, args []string) error {
 		if len(args) < 3 {
 			usage()
 		}
-		if err := requireBook(cfg, args[1]); err != nil {
-			return err
-		}
-		items, err := trash.List(args[1])
+		items, err := e.TrashList(args[1])
 		if err != nil {
 			return err
 		}
@@ -97,27 +79,30 @@ func cmdTrash(configPath string, args []string) error {
 		if err != nil {
 			return err
 		}
+		ids := make([]string, 0, len(picked))
 		for _, k := range picked {
-			if err := trash.Discard(items[k-1].Path); err != nil {
-				return err
-			}
-			fmt.Println(i18n.T("Removed: %s", items[k-1].Name))
+			ids = append(ids, items[k-1].ID)
+		}
+		removed, err := e.TrashRemove(args[1], ids)
+		for _, it := range removed {
+			fmt.Println(i18n.T("Removed: %s", it.Name))
+		}
+		if err != nil {
+			return err
 		}
 
 	case "empty":
 		if len(args) != 2 && len(args) != 3 {
 			usage()
 		}
-		if err := requireBook(cfg, args[1]); err != nil {
-			return err
-		}
 		days := 0
 		if len(args) == 3 {
+			var err error
 			if days, err = strconv.Atoi(args[2]); err != nil || days < 1 {
 				return errors.New(i18n.T("%q is not a number of days", args[2]))
 			}
 		}
-		n, err := trash.Purge(args[1], time.Duration(days)*24*time.Hour, time.Now())
+		n, err := e.TrashEmpty(args[1], days)
 		if err != nil {
 			return err
 		}
@@ -135,8 +120,7 @@ func cmdTrash(configPath string, args []string) error {
 		if err != nil || days < 0 {
 			return errors.New(i18n.T("%q is not a number of days", args[1]))
 		}
-		cfg.SetTrashKeepDays(days)
-		if err := cfg.Save(configPath); err != nil {
+		if err := e.SetTrashKeepDays(days); err != nil {
 			return err
 		}
 		if days == 0 {
@@ -150,23 +134,4 @@ func cmdTrash(configPath string, args []string) error {
 		usage()
 	}
 	return nil
-}
-
-// purgeTrash removes the copies older than the setting, for every book.
-func purgeTrash(cfg *Config, trash *FileTrash) {
-	days := cfg.TrashKeepDays()
-	if days == 0 {
-		return
-	}
-	for _, b := range cfg.Books {
-		n, err := trash.Purge(b.Slug, time.Duration(days)*24*time.Hour, time.Now())
-		if err != nil {
-			log.Print(i18n.T("book %s: trash not emptied: %v", b.Slug, err))
-			continue
-		}
-		if n > 0 {
-			log.Print(i18n.N("book %s: %d copy older than %d days removed from the trash",
-				"book %s: %d copies older than %d days removed from the trash", n, b.Slug, n, days))
-		}
-	}
 }

@@ -1,4 +1,4 @@
-package main
+package engine
 
 import (
 	"errors"
@@ -21,28 +21,15 @@ const DefaultTrashDays = 90
 // deletion time survives a copy of the files.
 const trashTimeLayout = "2006-01-02_150405"
 
-// FileTrash keeps a copy of each deleted contact in
-// ~/.local/share/carddav-for-proton/trash/<book>/, one vCard file per
-// contact, readable by the owner only. Restoring a contact is importing
-// its file into Thunderbird or Proton.
+// FileTrash keeps a copy of each deleted contact in Dir/<book>/, one
+// vCard file per contact, readable by the owner only. Restoring a contact
+// is importing its file into Thunderbird or Proton.
 type FileTrash struct {
 	Dir string
 }
 
-// DefaultTrash uses the user's data directory, honouring XDG_DATA_HOME.
-func DefaultTrash() (*FileTrash, error) {
-	base := os.Getenv("XDG_DATA_HOME")
-	if base == "" {
-		home, err := os.UserHomeDir()
-		if err != nil {
-			return nil, err
-		}
-		base = filepath.Join(home, ".local", "share")
-	}
-	return &FileTrash{Dir: filepath.Join(base, "carddav-for-proton", "trash")}, nil
-}
-
-func (t *FileTrash) bookDir(book string) string {
+// BookDir is the folder holding a book's copies.
+func (t *FileTrash) BookDir(book string) string {
 	return filepath.Join(t.Dir, book)
 }
 
@@ -74,7 +61,7 @@ func fileLabel(name string) string {
 // Save writes the copy and makes sure it reached the disk before
 // returning, so that the deletion can safely follow.
 func (t *FileTrash) Save(book string, card vcard.Card, deletedAt time.Time) (string, error) {
-	dir := t.bookDir(book)
+	dir := t.BookDir(book)
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return "", err
 	}
@@ -125,8 +112,10 @@ func (t *FileTrash) Discard(path string) error {
 	return err
 }
 
-// TrashItem is one copy in the trash.
+// TrashItem is one copy in the trash. ID is its file name, which names
+// it in requests; Path is where it lies.
 type TrashItem struct {
+	ID        string
 	Path      string
 	Name      string
 	DeletedAt time.Time
@@ -134,7 +123,7 @@ type TrashItem struct {
 
 // List returns a book's copies, oldest first.
 func (t *FileTrash) List(book string) ([]TrashItem, error) {
-	entries, err := os.ReadDir(t.bookDir(book))
+	entries, err := os.ReadDir(t.BookDir(book))
 	if errors.Is(err, os.ErrNotExist) {
 		return nil, nil
 	}
@@ -147,7 +136,7 @@ func (t *FileTrash) List(book string) ([]TrashItem, error) {
 		if e.IsDir() || !strings.HasSuffix(e.Name(), ".vcf") {
 			continue
 		}
-		item := TrashItem{Path: filepath.Join(t.bookDir(book), e.Name())}
+		item := TrashItem{ID: e.Name(), Path: filepath.Join(t.BookDir(book), e.Name())}
 
 		stem := strings.TrimSuffix(e.Name(), ".vcf")
 		if len(stem) >= len(trashTimeLayout) {

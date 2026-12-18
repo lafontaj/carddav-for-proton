@@ -1,4 +1,4 @@
-package main
+package engine
 
 import (
 	"encoding/json"
@@ -9,21 +9,11 @@ import (
 	"github.com/lafontaj/carddav-for-proton/service"
 )
 
-// FileIndexStore keeps each book's index in
-// ~/.cache/carddav-for-proton/index-<book>.json. The index holds Proton
-// IDs, version tags and UIDs only; losing it costs one slower start.
+// FileIndexStore keeps each book's index in Dir/index-<book>.json. The
+// index holds Proton IDs, version tags and UIDs only; losing it costs one
+// slower start.
 type FileIndexStore struct {
 	Dir string
-}
-
-// DefaultIndexStore uses the user's cache directory, honouring
-// XDG_CACHE_HOME.
-func DefaultIndexStore() (*FileIndexStore, error) {
-	dir, err := os.UserCacheDir()
-	if err != nil {
-		return nil, err
-	}
-	return &FileIndexStore{Dir: filepath.Join(dir, "carddav-for-proton")}, nil
 }
 
 func (s *FileIndexStore) path(book string) string {

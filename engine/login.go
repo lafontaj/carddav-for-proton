@@ -1,0 +1,121 @@
+package engine
+
+import (
+	"context"
+	"errors"
+	"sync"
+
+	"github.com/ProtonMail/go-proton-api"
+
+	"github.com/lafontaj/carddav-for-proton/core"
+	"github.com/lafontaj/carddav-for-proton/i18n"
+	"github.com/lafontaj/carddav-for-proton/weblogin"
+)
+
+// Login is a sign-in waiting for the user to approve it on Proton's page.
+type Login struct {
+	// URL is the address of Proton's sign-in page. It works in any
+	// browser, on this machine or another device.
+	URL string
+
+	e       *Engine
+	slug    string
+	name    string
+	pending *weblogin.Pending
+}
+
+// BeginLogin asks Proton for a sign-in through the browser. The book is
+// added once Finish succeeds; a book of that name is signed in again.
+func (e *Engine) BeginLogin(ctx context.Context, slug, name string) (*Login, error) {
+	if !ValidSlug(slug) {
+		return nil, errors.New(i18n.T("book name %q: use lower-case letters, digits and dashes, such as \"personal\"", slug))
+	}
+	if name == "" {
+		name = i18n.T("Proton %s", slug)
+	}
+	if _, err := e.Config(); err != nil {
+		return nil, err
+	}
+
+	pending, err := (&weblogin.Client{AppVersion: AppVersion}).Start(ctx)
+	if err != nil {
+		return nil, wrap(err, "Proton refused to start a browser sign-in")
+	}
+	return &Login{URL: pending.SignInURL, e: e, slug: slug, name: name, pending: pending}, nil
+}
+
+// LoginResult describes a completed sign-in.
+type LoginResult struct {
+	Slug     string
+	Name     string
+	Contacts int
+}
+
+// Finish waits for the user to sign in, checks that the contacts can be
+// read, stores the session and adds the book. A session that cannot read
+// the contacts is closed at once.
+func (l *Login) Finish(ctx context.Context) (*LoginResult, error) {
+	e := l.e
+
+	session, err := l.pending.Wait(ctx)
+	if err != nil {
+		return nil, wrap(err, "browser sign-in not completed")
+	}
+
+	m := e.newManager()
+	defer m.Close()
+
+	c := m.NewClient(session.UID, session.AccessToken, session.RefreshToken)
+	defer c.Close()
+
+	// Keep the latest tokens in case Proton renews them during the check.
+	current := StoredSession{
+		UID: session.UID, AccessToken: session.AccessToken,
+		RefreshToken: session.RefreshToken, KeyPassword: session.KeyPassword,
+	}
+	var mu sync.Mutex
+	c.AddAuthHandler(func(a proton.Auth) {
+		mu.Lock()
+		defer mu.Unlock()
+		current.UID, current.AccessToken, current.RefreshToken = a.UID, a.AccessToken, a.RefreshToken
+	})
+
+	var entries []core.Entry
+	keys, err := core.UnlockWithKeyPassword(ctx, c, session.KeyPassword)
+	if err == nil {
+		entries, err = core.NewAccount(c, keys).List(ctx)
+	}
+	if err != nil {
+		_ = c.AuthDelete(context.Background())
+		return nil, wrap(err, "signed in, but the contacts cannot be read; the session was closed")
+	}
+
+	// Close the previous session of this book at Proton, if any.
+	if old, err := e.Secrets.Session(l.slug); err == nil {
+		oc := m.NewClient(old.UID, old.AccessToken, old.RefreshToken)
+		_ = oc.AuthDelete(ctx)
+		oc.Close()
+	}
+
+	mu.Lock()
+	toSave := current
+	mu.Unlock()
+	if err := e.Secrets.SaveSession(l.slug, &toSave); err != nil {
+		_ = c.AuthDelete(context.Background())
+		return nil, wrap(err, "the keyring refused the session, which was closed")
+	}
+
+	err = e.update(func(cfg *Config) error {
+		cfg.SetBook(BookConfig{Slug: l.slug, Name: l.name})
+		return nil
+	})
+	if err != nil {
+		return nil, wrap(err, "session stored, but the settings could not be written")
+	}
+
+	if _, err := e.Secrets.LocalPassword(); err != nil {
+		return nil, wrap(err, "could not create the local password")
+	}
+
+	return &LoginResult{Slug: l.slug, Name: l.name, Contacts: len(entries)}, nil
+}

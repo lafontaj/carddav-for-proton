@@ -1,4 +1,4 @@
-package main
+package engine
 
 import (
 	"encoding/json"
@@ -52,16 +52,6 @@ var slugPattern = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,31}$`)
 // ValidSlug tells whether s can name a book: lower-case letters, digits
 // and dashes, starting with a letter or digit, at most 32 characters.
 func ValidSlug(s string) bool { return slugPattern.MatchString(s) }
-
-// ConfigPath returns ~/.config/carddav-for-proton/config.json, honouring
-// XDG_CONFIG_HOME.
-func ConfigPath() (string, error) {
-	dir, err := os.UserConfigDir()
-	if err != nil {
-		return "", err
-	}
-	return filepath.Join(dir, "carddav-for-proton", "config.json"), nil
-}
 
 // LoadConfig reads the settings. A missing file gives the defaults.
 func LoadConfig(path string) (*Config, error) {

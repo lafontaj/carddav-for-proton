@@ -1,4 +1,4 @@
-package main
+package engine
 
 import (
 	"crypto/rand"
@@ -7,45 +7,17 @@ import (
 	"errors"
 	"fmt"
 	"sync"
-
-	"github.com/zalando/go-keyring"
 )
 
-// keyringService groups this program's entries in the keyring.
-const keyringService = "carddav-for-proton"
-
-// ErrNoSecret means the keyring holds no such entry.
+// ErrNoSecret means the store holds no such entry.
 var ErrNoSecret = errors.New("not found in the keyring")
 
-// SecretStore is where secrets live: the session's keyring in production,
-// a map in tests.
+// SecretStore is where secrets live: the session's keyring on Linux, a
+// map in tests. Each platform supplies its own.
 type SecretStore interface {
 	Get(key string) (string, error)
 	Set(key, value string) error
 	Delete(key string) error
-}
-
-// KeyringStore uses the desktop keyring through the Secret Service.
-type KeyringStore struct{}
-
-func (KeyringStore) Get(key string) (string, error) {
-	v, err := keyring.Get(keyringService, key)
-	if errors.Is(err, keyring.ErrNotFound) {
-		return "", ErrNoSecret
-	}
-	return v, err
-}
-
-func (KeyringStore) Set(key, value string) error {
-	return keyring.Set(keyringService, key, value)
-}
-
-func (KeyringStore) Delete(key string) error {
-	err := keyring.Delete(keyringService, key)
-	if errors.Is(err, keyring.ErrNotFound) {
-		return nil
-	}
-	return err
 }
 
 // MemoryStore keeps secrets in memory, for tests.
