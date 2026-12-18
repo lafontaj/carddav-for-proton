@@ -58,6 +58,41 @@ func TestUnlockWithTheRightPassword(t *testing.T) {
 	}
 }
 
+func TestUnlockWithAnAlreadyDerivedKeyPassword(t *testing.T) {
+	c, done := loginToFakeServer(t, "pass")
+	defer done()
+	ctx := context.Background()
+
+	// Derive the key password the way a browser sign-in would hand it over.
+	user, err := c.GetUser(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	salts, err := c.GetSalts(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	keyPass, err := salts.SaltForKey([]byte("pass"), user.Keys.Primary().ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	keys, err := core.UnlockWithKeyPassword(ctx, c, keyPass)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if keys.User.CountDecryptionEntities() == 0 {
+		t.Error("no user key unlocked")
+	}
+
+	// The account password itself is not a key password.
+	_, err = core.UnlockWithKeyPassword(ctx, c, []byte("pass"))
+	var coreErr *core.Error
+	if !errors.As(err, &coreErr) || coreErr.Code != core.CodeUnlock {
+		t.Fatalf("err = %v, want a core.Error with CodeUnlock", err)
+	}
+}
+
 func TestUnlockWithAWrongPassword(t *testing.T) {
 	c, done := loginToFakeServer(t, "pass")
 	defer done()

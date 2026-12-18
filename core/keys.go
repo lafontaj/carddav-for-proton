@@ -55,6 +55,30 @@ func Unlock(ctx context.Context, api UnlockAPI, password []byte) (*Keys, error) 
 		return nil, &Error{Code: CodeUnlock, Err: errors.New("empty key password")}
 	}
 
+	return unlock(user, addresses, keyPass)
+}
+
+// UnlockWithKeyPassword unlocks the keys with a key password that is
+// already derived, as a browser sign-in hands it over.
+func UnlockWithKeyPassword(ctx context.Context, api UnlockAPI, keyPass []byte) (*Keys, error) {
+	if len(keyPass) == 0 {
+		return nil, &Error{Code: CodeUnlock, Err: errors.New("empty key password")}
+	}
+
+	user, err := api.GetUser(ctx)
+	if err != nil {
+		return nil, &Error{Code: CodeAPI, Err: err}
+	}
+
+	addresses, err := api.GetAddresses(ctx)
+	if err != nil {
+		return nil, &Error{Code: CodeAPI, Err: err}
+	}
+
+	return unlock(user, addresses, keyPass)
+}
+
+func unlock(user proton.User, addresses []proton.Address, keyPass []byte) (*Keys, error) {
 	userKR, addrKRs, err := proton.Unlock(user, addresses, keyPass, async.NoopPanicHandler{})
 	if err != nil {
 		return nil, &Error{Code: CodeUnlock, Err: err}
