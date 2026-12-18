@@ -31,6 +31,7 @@ import (
 
 	"github.com/ProtonMail/go-proton-api"
 	"github.com/ProtonMail/gopenpgp/v2/crypto"
+	"github.com/emersion/go-vcard"
 	"golang.org/x/term"
 
 	"github.com/lafontaj/carddav-for-proton/core"
@@ -214,6 +215,12 @@ func report(ctx context.Context, c *proton.Client, keys *core.Keys, entries []co
 		contactsWithProblems int
 		encrypted, userOpens int
 		signed, userVerifies int
+
+		// Field survey: names only, never values.
+		fieldsByType = map[proton.CardType]map[string]int{}
+		cardsOfType  = map[proton.CardType]int{}
+		uidCount     = map[string]int{}
+		withoutUID   int
 	)
 
 	for i, e := range entries {
@@ -238,9 +245,11 @@ func report(ctx context.Context, c *proton.Client, keys *core.Keys, entries []co
 			problems[p.Code]++
 		}
 
+		uid := ""
 		for _, card := range contact.Cards {
 			cardTypes[card.Type]++
 			data := card.Data
+			readable := card.Type&proton.CardTypeEncrypted == 0
 
 			if card.Type&proton.CardTypeEncrypted != 0 {
 				encrypted++
@@ -254,6 +263,11 @@ func report(ctx context.Context, c *proton.Client, keys *core.Keys, entries []co
 				}
 				userOpens++
 				data = plain.GetString()
+				readable = true
+			}
+
+			if readable {
+				surveyFields(card.Type, data, fieldsByType, cardsOfType, &uid)
 			}
 
 			if card.Type&proton.CardTypeSigned != 0 {
@@ -266,6 +280,12 @@ func report(ctx context.Context, c *proton.Client, keys *core.Keys, entries []co
 					userVerifies++
 				}
 			}
+		}
+
+		if uid == "" {
+			withoutUID++
+		} else {
+			uidCount[uid]++
 		}
 	}
 
@@ -295,4 +315,72 @@ func report(ctx context.Context, c *proton.Client, keys *core.Keys, entries []co
 
 	fmt.Printf("Encrypted cards opened with the user key alone: %d / %d\n", userOpens, encrypted)
 	fmt.Printf("Signed cards verified with the user key alone: %d / %d\n", userVerifies, signed)
+
+	printSurvey(fieldsByType, cardsOfType)
+
+	duplicates := 0
+	for _, n := range uidCount {
+		if n > 1 {
+			duplicates += n
+		}
+	}
+	fmt.Println()
+	fmt.Printf("Contacts with a UID: %d, without: %d, distinct UIDs: %d, contacts sharing a UID: %d\n",
+		len(entries)-withoutUID-failed, withoutUID, len(uidCount), duplicates)
+}
+
+// surveyFields records which field names a card holds. A grouped field
+// such as "item1.EMAIL" is counted as "EMAIL (grouped)". Values are never
+// kept. The first UID met is returned through uid, for the uniqueness
+// count only; it is not printed.
+func surveyFields(t proton.CardType, data string, byType map[proton.CardType]map[string]int, cards map[proton.CardType]int, uid *string) {
+	card, err := vcard.NewDecoder(strings.NewReader(data)).Decode()
+	if err != nil {
+		return
+	}
+	cards[t]++
+	if byType[t] == nil {
+		byType[t] = map[string]int{}
+	}
+
+	seen := map[string]bool{}
+	for name, fields := range card {
+		for _, f := range fields {
+			label := name
+			if f.Group != "" {
+				label += " (grouped)"
+			}
+			if !seen[label] {
+				seen[label] = true
+				byType[t][label]++
+			}
+		}
+	}
+
+	if *uid == "" {
+		*uid = card.Value(vcard.FieldUID)
+	}
+}
+
+func printSurvey(byType map[proton.CardType]map[string]int, cards map[proton.CardType]int) {
+	types := make([]int, 0, len(byType))
+	for t := range byType {
+		types = append(types, int(t))
+	}
+	sort.Ints(types)
+
+	fmt.Println()
+	fmt.Println("=== Field names per card type (how many cards hold each; no values) ===")
+	for _, ti := range types {
+		t := proton.CardType(ti)
+		fmt.Printf("Type %d (%d cards read):\n", ti, cards[t])
+		names := make([]string, 0, len(byType[t]))
+		for n := range byType[t] {
+			names = append(names, n)
+		}
+		sort.Strings(names)
+		for _, n := range names {
+			fmt.Printf("  %-28s %d\n", n, byType[t][n])
+		}
+	}
 }

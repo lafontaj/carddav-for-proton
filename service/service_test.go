@@ -24,6 +24,9 @@ import (
 const (
 	testUser = "local-user"
 	testPass = "local-password"
+
+	// Contacts are published under their UID.
+	adaPath = "/principal/books/first/uid-ada@example.com.vcf"
 )
 
 type fixture struct {
@@ -195,7 +198,7 @@ func TestGetOneContactAndItsETag(t *testing.T) {
 	f := newFixture(t)
 	ctx := context.Background()
 
-	ao, err := f.client.GetAddressObject(ctx, "/principal/books/first/"+f.ids[0]+".vcf")
+	ao, err := f.client.GetAddressObject(ctx, adaPath)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -252,7 +255,7 @@ func do(t *testing.T, f *fixture, method, path, user, pass, body string) int {
 
 func TestRequestsWithoutTheLocalPasswordAreRefused(t *testing.T) {
 	f := newFixture(t)
-	path := "/principal/books/first/" + f.ids[0] + ".vcf"
+	path := adaPath
 
 	cases := []struct{ name, user, pass string }{
 		{"no credentials", "", ""},
@@ -277,8 +280,8 @@ func TestUnknownContactIsNotFound(t *testing.T) {
 
 	for _, path := range []string{
 		"/principal/books/first/missing.vcf",
-		"/principal/books/nobook/" + f.ids[0] + ".vcf",
-		"/principal/books/first/" + f.ids[0], // no .vcf suffix
+		"/principal/books/nobook/uid-ada@example.com.vcf",
+		"/principal/books/first/uid-ada@example.com", // no .vcf suffix
 	} {
 		if got := do(t, f, http.MethodGet, path, testUser, testPass, ""); got != http.StatusNotFound {
 			t.Errorf("GET %s: status = %d, want 404", path, got)
@@ -293,10 +296,10 @@ func TestWritesAreRefused(t *testing.T) {
 	if got := do(t, f, http.MethodPut, "/principal/books/first/new.vcf", testUser, testPass, card); got != http.StatusForbidden {
 		t.Errorf("PUT new: status = %d, want 403", got)
 	}
-	if got := do(t, f, http.MethodPut, "/principal/books/first/"+f.ids[0]+".vcf", testUser, testPass, card); got != http.StatusForbidden {
+	if got := do(t, f, http.MethodPut, adaPath, testUser, testPass, card); got != http.StatusForbidden {
 		t.Errorf("PUT existing: status = %d, want 403", got)
 	}
-	if got := do(t, f, http.MethodDelete, "/principal/books/first/"+f.ids[0]+".vcf", testUser, testPass, ""); got != http.StatusForbidden {
+	if got := do(t, f, http.MethodDelete, adaPath, testUser, testPass, ""); got != http.StatusForbidden {
 		t.Errorf("DELETE: status = %d, want 403", got)
 	}
 
@@ -331,8 +334,8 @@ func TestMultigetWithEmptyAddressData(t *testing.T) {
 	body := `<?xml version="1.0" encoding="utf-8"?>
 <C:addressbook-multiget xmlns:D="DAV:" xmlns:C="urn:ietf:params:xml:ns:carddav">
   <D:prop><D:getetag/><C:address-data/></D:prop>
-  <D:href>/principal/books/first/` + f.ids[0] + `.vcf</D:href>
-  <D:href>/principal/books/first/` + f.ids[1] + `.vcf</D:href>
+  <D:href>/principal/books/first/uid-ada@example.com.vcf</D:href>
+  <D:href>/principal/books/first/uid-bob@example.com.vcf</D:href>
 </C:addressbook-multiget>`
 
 	req, err := http.NewRequest("REPORT", f.server.URL+"/principal/books/first/", strings.NewReader(body))

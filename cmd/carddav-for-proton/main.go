@@ -14,6 +14,9 @@
 //
 // This version is read-only: Thunderbird can read the contacts but every
 // change is refused.
+//
+// Every text meant for the user goes through i18n.T or i18n.N, so that it
+// can be translated later.
 package main
 
 import (
@@ -33,6 +36,7 @@ import (
 	"github.com/ProtonMail/go-proton-api"
 
 	"github.com/lafontaj/carddav-for-proton/core"
+	"github.com/lafontaj/carddav-for-proton/i18n"
 	"github.com/lafontaj/carddav-for-proton/service"
 	"github.com/lafontaj/carddav-for-proton/weblogin"
 )
@@ -45,13 +49,18 @@ const AppVersion = "external-drive-carddav_for_proton@0.1.0-alpha"
 // LocalUser is the user name Thunderbird gives the local service.
 const LocalUser = "carddav"
 
+// wrap adds a translated explanation in front of an error.
+func wrap(err error, msgid string, args ...any) error {
+	return fmt.Errorf("%s: %w", i18n.T(msgid, args...), err)
+}
+
 func usage() {
-	fmt.Fprint(os.Stderr, `usage:
+	fmt.Fprint(os.Stderr, i18n.T(`usage:
   carddav-for-proton login <book> ["Display name"]   sign in through the browser
   carddav-for-proton serve                            run the service
   carddav-for-proton info                             show the Thunderbird settings
   carddav-for-proton logout <book>                    sign out and forget the book
-`)
+`))
 	os.Exit(2)
 }
 
@@ -62,7 +71,7 @@ func main() {
 
 	configPath, err := ConfigPath()
 	if err != nil {
-		log.Fatalf("cannot locate the settings: %v", err)
+		log.Fatal(i18n.T("cannot locate the settings: %v", err))
 	}
 	secrets := &Secrets{Store: KeyringStore{}}
 
@@ -97,7 +106,7 @@ func main() {
 	}
 
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "error: %v\n", err)
+		fmt.Fprintln(os.Stderr, i18n.T("error: %v", err))
 		os.Exit(1)
 	}
 }
@@ -110,10 +119,10 @@ func newManager() *proton.Manager {
 // read, then stores the session and adds the book.
 func cmdLogin(configPath string, secrets *Secrets, slug, name string) error {
 	if !ValidSlug(slug) {
-		return fmt.Errorf("book name %q: use lower-case letters, digits and dashes, such as \"personal\"", slug)
+		return errors.New(i18n.T("book name %q: use lower-case letters, digits and dashes, such as \"personal\"", slug))
 	}
 	if name == "" {
-		name = "Proton " + slug
+		name = i18n.T("Proton %s", slug)
 	}
 
 	cfg, err := LoadConfig(configPath)
@@ -129,11 +138,11 @@ func cmdLogin(configPath string, secrets *Secrets, slug, name string) error {
 
 	pending, err := (&weblogin.Client{AppVersion: AppVersion}).Start(ctx)
 	if err != nil {
-		return fmt.Errorf("Proton refused to start a browser sign-in: %w", err)
+		return wrap(err, "Proton refused to start a browser sign-in")
 	}
 
-	fmt.Println("Sign in on Proton's page in your browser. Keep this terminal open.")
-	fmt.Println("If the browser did not open, open this address (it also works from another device):")
+	fmt.Println(i18n.T("Sign in on Proton's page in your browser. Keep this terminal open."))
+	fmt.Println(i18n.T("If the browser did not open, open this address (it also works from another device):"))
 	fmt.Println()
 	fmt.Println(pending.SignInURL)
 	fmt.Println()
@@ -141,7 +150,7 @@ func cmdLogin(configPath string, secrets *Secrets, slug, name string) error {
 
 	session, err := pending.Wait(ctx)
 	if err != nil {
-		return fmt.Errorf("browser sign-in not completed: %w", err)
+		return wrap(err, "browser sign-in not completed")
 	}
 
 	c := m.NewClient(session.UID, session.AccessToken, session.RefreshToken)
@@ -164,12 +173,13 @@ func cmdLogin(configPath string, secrets *Secrets, slug, name string) error {
 		var entries []core.Entry
 		entries, err = core.NewAccount(c, keys).List(ctx)
 		if err == nil {
-			fmt.Printf("Signed in. %d contacts can be read.\n", len(entries))
+			fmt.Println(i18n.N("Signed in. %d contact can be read.", "Signed in. %d contacts can be read.",
+				len(entries), len(entries)))
 		}
 	}
 	if err != nil {
 		_ = c.AuthDelete(context.Background())
-		return fmt.Errorf("signed in, but the contacts cannot be read; the session was closed: %w", err)
+		return wrap(err, "signed in, but the contacts cannot be read; the session was closed")
 	}
 
 	// Close the previous session of this book at Proton, if any.
@@ -184,19 +194,20 @@ func cmdLogin(configPath string, secrets *Secrets, slug, name string) error {
 	mu.Unlock()
 	if err := secrets.SaveSession(slug, &toSave); err != nil {
 		_ = c.AuthDelete(context.Background())
-		return fmt.Errorf("the keyring refused the session, which was closed: %w", err)
+		return wrap(err, "the keyring refused the session, which was closed")
 	}
 
 	cfg.SetBook(BookConfig{Slug: slug, Name: name})
 	if err := cfg.Save(configPath); err != nil {
-		return fmt.Errorf("session stored, but the settings could not be written: %w", err)
+		return wrap(err, "session stored, but the settings could not be written")
 	}
 
 	if _, err := secrets.LocalPassword(); err != nil {
-		return fmt.Errorf("could not create the local password: %w", err)
+		return wrap(err, "could not create the local password")
 	}
 
-	fmt.Printf("Book %q (%s) added.\n\n", slug, name)
+	fmt.Println(i18n.T("Book %q (%s) added.", slug, name))
+	fmt.Println()
 	return cmdInfo(configPath, secrets)
 }
 
@@ -207,7 +218,7 @@ func cmdInfo(configPath string, secrets *Secrets) error {
 		return err
 	}
 	if len(cfg.Books) == 0 {
-		fmt.Println("No book yet. Add one with: carddav-for-proton login <book>")
+		fmt.Println(i18n.T("No book yet. Add one with: carddav-for-proton login <book>"))
 		return nil
 	}
 
@@ -216,15 +227,15 @@ func cmdInfo(configPath string, secrets *Secrets) error {
 		return err
 	}
 
-	fmt.Println("Thunderbird settings (New Address Book > Add CardDAV Address Book):")
-	fmt.Printf("  User name: %s\n", LocalUser)
-	fmt.Printf("  Location:  http://%s/\n", cfg.Listen)
-	fmt.Printf("  Password:  %s\n", password)
-	fmt.Println("Books:")
+	fmt.Println(i18n.T("Thunderbird settings (New Address Book > Add CardDAV Address Book):"))
+	fmt.Println(i18n.T("  User name: %s", LocalUser))
+	fmt.Println(i18n.T("  Location:  http://%s/", cfg.Listen))
+	fmt.Println(i18n.T("  Password:  %s", password))
+	fmt.Println(i18n.T("Books:"))
 	for _, b := range cfg.Books {
 		fmt.Printf("  %-12s %s\n", b.Slug, b.Name)
 	}
-	fmt.Printf("Settings file: %s\n", configPath)
+	fmt.Println(i18n.T("Settings file: %s", configPath))
 	return nil
 }
 
@@ -242,21 +253,27 @@ func cmdLogout(configPath string, secrets *Secrets, slug string) error {
 		c := m.NewClient(sess.UID, sess.AccessToken, sess.RefreshToken)
 		ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
 		if err := c.AuthDelete(ctx); err != nil {
-			fmt.Fprintf(os.Stderr, "warning: Proton did not confirm the sign-out (%v); the session will expire on its own.\n", err)
+			fmt.Fprintln(os.Stderr, i18n.T("warning: Proton did not confirm the sign-out (%v); the session will expire on its own.", err))
 		} else {
-			fmt.Println("Session closed at Proton.")
+			fmt.Println(i18n.T("Session closed at Proton."))
 		}
 		cancel()
 		c.Close()
 		m.Close()
 	case errors.Is(err, ErrNoSecret):
-		fmt.Println("No stored session for this book.")
+		fmt.Println(i18n.T("No stored session for this book."))
 	default:
 		return err
 	}
 
 	if err := secrets.DeleteSession(slug); err != nil {
-		return fmt.Errorf("could not remove the session from the keyring: %w", err)
+		return wrap(err, "could not remove the session from the keyring")
+	}
+
+	if store, err := DefaultIndexStore(); err == nil {
+		if err := store.Remove(slug); err != nil {
+			fmt.Fprintln(os.Stderr, i18n.T("warning: the index cache of this book was not removed: %v", err))
+		}
 	}
 
 	if _, ok := cfg.Book(slug); ok {
@@ -266,7 +283,7 @@ func cmdLogout(configPath string, secrets *Secrets, slug string) error {
 		}
 	}
 
-	fmt.Printf("Book %q removed.\n", slug)
+	fmt.Println(i18n.T("Book %q removed.", slug))
 	return nil
 }
 
@@ -278,12 +295,17 @@ func cmdServe(configPath string, secrets *Secrets) error {
 		return err
 	}
 	if len(cfg.Books) == 0 {
-		return errors.New("no book to serve; add one with: carddav-for-proton login <book>")
+		return errors.New(i18n.T("no book to serve; add one with: carddav-for-proton login <book>"))
 	}
 
 	password, err := secrets.LocalPassword()
 	if err != nil {
-		return fmt.Errorf("local password: %w", err)
+		return wrap(err, "local password")
+	}
+
+	store, err := DefaultIndexStore()
+	if err != nil {
+		return wrap(err, "cannot locate the cache folder")
 	}
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
@@ -296,26 +318,30 @@ func cmdServe(configPath string, secrets *Secrets) error {
 	for _, b := range cfg.Books {
 		acc, err := resume(ctx, m, secrets, b.Slug)
 		if err != nil {
-			log.Printf("book %s: not served: %v", b.Slug, err)
+			log.Print(i18n.T("book %s: not served: %v", b.Slug, err))
 			continue
 		}
 		books = append(books, &service.Book{Slug: b.Slug, Name: b.Name, Account: acc})
-		log.Printf("book %s: ready", b.Slug)
+		log.Print(i18n.T("book %s: session resumed", b.Slug))
 	}
 	if len(books) == 0 {
-		return errors.New("no book could be served")
+		return errors.New(i18n.T("no book could be served"))
 	}
 
 	backend, err := service.NewBackend(books...)
 	if err != nil {
 		return err
 	}
+	backend.Store = store
+	backend.Logf = func(format string, args ...any) {
+		log.Print(translateBackendNote(format, args...))
+	}
 	backend.OnProblem = func(book, contactID string, problems []core.Problem) {
 		codes := make([]string, 0, len(problems))
 		for _, p := range problems {
 			codes = append(codes, string(p.Code))
 		}
-		log.Printf("book %s: contact %s served with problems: %s", book, contactID, strings.Join(codes, ", "))
+		log.Print(i18n.T("book %s: contact %s served with problems: %s", book, contactID, strings.Join(codes, ", ")))
 	}
 
 	srv := &http.Server{
@@ -326,17 +352,46 @@ func cmdServe(configPath string, secrets *Secrets) error {
 
 	errc := make(chan error, 1)
 	go func() { errc <- srv.ListenAndServe() }()
-	log.Printf("serving %d book(s) on http://%s/ (read-only)", len(books), cfg.Listen)
+	log.Print(i18n.N("serving %d book on http://%s/ (read-only)", "serving %d books on http://%s/ (read-only)",
+		len(books), len(books), cfg.Listen))
+
+	// Build the indexes and load the cards while already listening:
+	// requests arriving meanwhile wait for the index of their book.
+	go backend.Warm(ctx)
 
 	select {
 	case err := <-errc:
 		return err
 	case <-ctx.Done():
-		log.Print("stopping")
+		log.Print(i18n.T("stopping"))
 		shutdownCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		defer cancel()
 		return srv.Shutdown(shutdownCtx)
 	}
+}
+
+// translateBackendNote gives the wording shown to the user for the notes
+// the service package writes. The package only knows its English formats;
+// the wording, and so its translation, belongs to the program. A format
+// not listed here is printed as is.
+func translateBackendNote(format string, args ...any) string {
+	switch format {
+	case "book %s: %d contacts ready":
+		if len(args) == 2 {
+			if n, ok := args[1].(int); ok {
+				return i18n.N("book %s: %d contact ready", "book %s: %d contacts ready", n, args...)
+			}
+		}
+	case "book %s: index not built: %v":
+		return i18n.T("book %s: index not built: %v", args...)
+	case "book %s: index cache unreadable, rebuilding it: %v":
+		return i18n.T("book %s: index cache unreadable, rebuilding it: %v", args...)
+	case "book %s: index cache not saved: %v":
+		return i18n.T("book %s: index cache not saved: %v", args...)
+	case "book %s: contact %s not prefetched: %v":
+		return i18n.T("book %s: contact %s not prefetched: %v", args...)
+	}
+	return fmt.Sprintf(format, args...)
 }
 
 // resume reopens a stored session, keeps every renewed token in the
@@ -344,24 +399,24 @@ func cmdServe(configPath string, secrets *Secrets) error {
 func resume(ctx context.Context, m *proton.Manager, secrets *Secrets, slug string) (*core.Account, error) {
 	sess, err := secrets.Session(slug)
 	if err != nil {
-		return nil, fmt.Errorf("no session in the keyring (%w); run: carddav-for-proton login %s", err, slug)
+		return nil, errors.New(i18n.T("no session in the keyring (%v); run: carddav-for-proton login %s", err, slug))
 	}
 
 	c, auth, err := m.NewClientWithRefresh(ctx, sess.UID, sess.RefreshToken)
 	if err != nil {
-		return nil, fmt.Errorf("Proton refused to resume the session (%w); run: carddav-for-proton login %s", err, slug)
+		return nil, errors.New(i18n.T("Proton refused to resume the session (%v); run: carddav-for-proton login %s", err, slug))
 	}
 	if err := secrets.UpdateTokens(slug, auth.UID, auth.AccessToken, auth.RefreshToken); err != nil {
-		log.Printf("book %s: could not store the renewed session: %v", slug, err)
+		log.Print(i18n.T("book %s: could not store the renewed session: %v", slug, err))
 	}
 
 	c.AddAuthHandler(func(a proton.Auth) {
 		if err := secrets.UpdateTokens(slug, a.UID, a.AccessToken, a.RefreshToken); err != nil {
-			log.Printf("book %s: could not store the renewed session: %v", slug, err)
+			log.Print(i18n.T("book %s: could not store the renewed session: %v", slug, err))
 		}
 	})
 	c.AddDeauthHandler(func() {
-		log.Printf("book %s: Proton revoked the session; run: carddav-for-proton login %s", slug, slug)
+		log.Print(i18n.T("book %s: Proton revoked the session; run: carddav-for-proton login %s", slug, slug))
 	})
 
 	keys, err := core.UnlockWithKeyPassword(ctx, c, sess.KeyPassword)

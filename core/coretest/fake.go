@@ -23,6 +23,10 @@ type FakeContacts struct {
 	contacts map[string]proton.Contact
 	nextID   int
 	clock    int64
+
+	// GetContactCalls counts the calls to GetContact, so that tests can
+	// check what a cache saves.
+	GetContactCalls int
 }
 
 // NewFakeContacts returns an empty fake.
@@ -102,6 +106,7 @@ func (f *FakeContacts) GetAllContacts(_ context.Context) ([]proton.Contact, erro
 func (f *FakeContacts) GetContact(_ context.Context, id string) (proton.Contact, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	f.GetContactCalls++
 
 	c, ok := f.contacts[id]
 	if !ok {
@@ -153,4 +158,18 @@ func NewKeyRing(name string) (*crypto.KeyRing, error) {
 		return nil, err
 	}
 	return crypto.NewKeyRing(key)
+}
+
+// Calls returns GetContactCalls safely.
+func (f *FakeContacts) Calls() int {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.GetContactCalls
+}
+
+// Remove deletes a contact, as a deletion made elsewhere would.
+func (f *FakeContacts) Remove(id string) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	delete(f.contacts, id)
 }

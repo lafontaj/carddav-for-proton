@@ -265,3 +265,41 @@ func TestProtonCodesForAMissingContact(t *testing.T) {
 		})
 	}
 }
+
+func TestIdentifyReadsTheUIDFromTheClearCard(t *testing.T) {
+	userKR := mustKeyRing(t, "user")
+	strangerKR := mustKeyRing(t, "stranger")
+	fake := coretest.NewFakeContacts()
+	// The encrypted card cannot be opened: Identify must not need it.
+	id := fake.Add(proton.Cards{
+		mustCard(t, proton.CardTypeSigned, identity(), userKR, nil),
+		mustCard(t, proton.CardTypeSigned|proton.CardTypeEncrypted, private(), userKR, strangerKR),
+	})
+
+	got, err := core.NewAccount(fake, &core.Keys{User: userKR, Decrypt: userKR}).Identify(context.Background(), id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.UID != "uid-1" || got.ID != id || got.ETag == "" {
+		t.Fatalf("unexpected identity: %+v", got)
+	}
+}
+
+func TestIdentifyFallsBackToTheEncryptedCard(t *testing.T) {
+	userKR := mustKeyRing(t, "user")
+	hidden := private()
+	hidden.SetValue(vcard.FieldUID, "uid-hidden")
+
+	fake := coretest.NewFakeContacts()
+	id := fake.Add(proton.Cards{
+		mustCard(t, proton.CardTypeSigned|proton.CardTypeEncrypted, hidden, userKR, userKR),
+	})
+
+	got, err := core.NewAccount(fake, &core.Keys{User: userKR, Decrypt: userKR}).Identify(context.Background(), id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.UID != "uid-hidden" {
+		t.Fatalf("UID = %q, want uid-hidden", got.UID)
+	}
+}

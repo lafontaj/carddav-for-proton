@@ -5,6 +5,8 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+
+	"github.com/lafontaj/carddav-for-proton/service"
 )
 
 func TestMissingSettingsGiveDefaults(t *testing.T) {
@@ -141,5 +143,57 @@ func TestSessionsAndLocalPassword(t *testing.T) {
 	}
 	if err := s.UpdateTokens("personal", "u", "a", "r"); err == nil {
 		t.Fatal("tokens updated for a session that does not exist")
+	}
+}
+
+func TestIndexStoreRoundTrip(t *testing.T) {
+	s := &FileIndexStore{Dir: filepath.Join(t.TempDir(), "cache")}
+
+	got, err := s.Load("personal")
+	if err != nil || got != nil {
+		t.Fatalf("missing index: %v, %v", got, err)
+	}
+
+	want := map[string]service.IndexEntry{"id-1": {ETag: "1-10", UID: "uid-1"}}
+	if err := s.Save("personal", want); err != nil {
+		t.Fatal(err)
+	}
+	info, err := os.Stat(s.path("personal"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if info.Mode().Perm() != 0o600 {
+		t.Errorf("index mode = %v, want 0600", info.Mode().Perm())
+	}
+
+	got, err = s.Load("personal")
+	if err != nil || got["id-1"] != want["id-1"] {
+		t.Fatalf("reloaded %v, %v", got, err)
+	}
+
+	if err := s.Remove("personal"); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Remove("personal"); err != nil {
+		t.Fatalf("second remove: %v", err)
+	}
+}
+
+func TestBackendNotesAreWorded(t *testing.T) {
+	if got := translateBackendNote("book %s: %d contacts ready", "home", 1); got != "book home: 1 contact ready" {
+		t.Errorf("singular: %q", got)
+	}
+	if got := translateBackendNote("book %s: %d contacts ready", "home", 204); got != "book home: 204 contacts ready" {
+		t.Errorf("plural: %q", got)
+	}
+	// A note with a missing argument must still be printed, not crash.
+	// The format goes through a variable so that go vet lets the test
+	// make this mistake on purpose.
+	format := "book %s: %d contacts ready"
+	if got := translateBackendNote(format, "home"); got == "" {
+		t.Error("malformed note lost")
+	}
+	if got := translateBackendNote("unlisted %s", "x"); got != "unlisted x" {
+		t.Errorf("unlisted format: %q", got)
 	}
 }

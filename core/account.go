@@ -3,6 +3,7 @@ package core
 import (
 	"context"
 	"fmt"
+	"strings"
 
 	"github.com/ProtonMail/go-proton-api"
 	"github.com/emersion/go-vcard"
@@ -89,4 +90,39 @@ func (a *Account) Get(ctx context.Context, contactID string) (*Fetched, error) {
 		Card:     card,
 		Problems: problems,
 	}, nil
+}
+
+// Identity is a contact's version tag and UID.
+type Identity struct {
+	Entry
+	UID string
+}
+
+// Identify returns the UID of one contact. The UID sits in the clear
+// cards, so nothing is decrypted unless no clear card carries it.
+func (a *Account) Identify(ctx context.Context, contactID string) (Identity, error) {
+	c, err := a.api.GetContact(ctx, contactID)
+	if err != nil {
+		return Identity{}, apiError(err)
+	}
+
+	id := Identity{Entry: Entry{ID: c.ID, ETag: ETag(c.ContactMetadata)}}
+
+	for _, card := range c.Cards {
+		if card.Type&proton.CardTypeEncrypted != 0 {
+			continue
+		}
+		decoded, err := vcard.NewDecoder(strings.NewReader(card.Data)).Decode()
+		if err != nil {
+			continue
+		}
+		if uid := decoded.Value(vcard.FieldUID); uid != "" {
+			id.UID = uid
+			return id, nil
+		}
+	}
+
+	merged, _ := DecodeCards(c.Cards, a.keys)
+	id.UID = merged.Value(vcard.FieldUID)
+	return id, nil
 }

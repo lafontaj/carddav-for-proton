@@ -1,7 +1,13 @@
 // Package service serves Proton contacts over CardDAV, on top of the core
 // package.
 //
-// This first version is read-only: every write is refused.
+// Each contact is published under a file name taken from its UID, the
+// name a CardDAV client such as Thunderbird gives a contact it creates;
+// both sides thus agree on names without a mapping table. An index per
+// book links names to Proton IDs; it is kept in a cache that can be lost
+// without harm.
+//
+// This version is read-only: every write is refused.
 package service
 
 import (
@@ -27,6 +33,9 @@ const (
 	objectSuffix  = ".vcf"
 )
 
+// DefaultWorkers is how many contacts are fetched from Proton at a time.
+const DefaultWorkers = 6
+
 // Book is one address book, backed by one Proton account.
 type Book struct {
 	// Slug is the path segment of the book, such as "personal".
@@ -43,16 +52,25 @@ type ProblemFunc func(book, contactID string, problems []core.Problem)
 
 // Backend implements carddav.Backend for a fixed set of address books.
 type Backend struct {
-	books     map[string]*Book
-	order     []string
+	books map[string]*bookState
+	order []string
+
+	// OnProblem, when set, receives decoding problems.
 	OnProblem ProblemFunc
+	// Logf, when set, receives the backend's own notes.
+	Logf LogFunc
+	// Store, when set, keeps the indexes between runs.
+	Store IndexStore
+	// Workers is how many contacts are fetched at a time; 0 means
+	// DefaultWorkers.
+	Workers int
 }
 
 var _ carddav.Backend = (*Backend)(nil)
 
 // NewBackend checks the books and builds the backend.
 func NewBackend(books ...*Book) (*Backend, error) {
-	b := &Backend{books: make(map[string]*Book)}
+	b := &Backend{books: make(map[string]*bookState)}
 
 	for _, book := range books {
 		if book.Slug == "" || strings.ContainsAny(book.Slug, "/.") {
@@ -64,11 +82,17 @@ func NewBackend(books ...*Book) (*Backend, error) {
 		if book.Account == nil {
 			return nil, fmt.Errorf("book %q has no account", book.Slug)
 		}
-		b.books[book.Slug] = book
+		b.books[book.Slug] = newBookState(book)
 		b.order = append(b.order, book.Slug)
 	}
 
 	return b, nil
+}
+
+func (b *Backend) logf(format string, args ...any) {
+	if b.Logf != nil {
+		b.Logf(format, args...)
+	}
 }
 
 var (
@@ -86,12 +110,12 @@ func httpError(err error) error {
 
 func bookPath(slug string) string { return homeSetPath + slug + "/" }
 
-func objectPath(slug, contactID string) string {
-	return bookPath(slug) + contactID + objectSuffix
+func objectPath(slug, name string) string {
+	return bookPath(slug) + name + objectSuffix
 }
 
 // bookAt returns the book whose path is p.
-func (b *Backend) bookAt(p string) (*Book, bool) {
+func (b *Backend) bookAt(p string) (*bookState, bool) {
 	rest, ok := strings.CutPrefix(p, homeSetPath)
 	if !ok {
 		return nil, false
@@ -100,12 +124,12 @@ func (b *Backend) bookAt(p string) (*Book, bool) {
 	if !ok || strings.Contains(slug, "/") {
 		return nil, false
 	}
-	book, ok := b.books[slug]
-	return book, ok
+	bs, ok := b.books[slug]
+	return bs, ok
 }
 
-// objectAt returns the book and contact ID of an address object path.
-func (b *Backend) objectAt(p string) (*Book, string, bool) {
+// objectAt returns the book and file name of an address object path.
+func (b *Backend) objectAt(p string) (*bookState, string, bool) {
 	rest, ok := strings.CutPrefix(p, homeSetPath)
 	if !ok {
 		return nil, "", false
@@ -114,18 +138,18 @@ func (b *Backend) objectAt(p string) (*Book, string, bool) {
 	if !ok {
 		return nil, "", false
 	}
-	id, ok := strings.CutSuffix(file, objectSuffix)
-	if !ok || id == "" || strings.Contains(id, "/") {
+	name, ok := strings.CutSuffix(file, objectSuffix)
+	if !ok || name == "" || strings.Contains(name, "/") {
 		return nil, "", false
 	}
-	book, ok := b.books[slug]
-	return book, id, ok
+	bs, ok := b.books[slug]
+	return bs, name, ok
 }
 
-func (b *Backend) addressBook(book *Book) carddav.AddressBook {
+func (b *Backend) addressBook(bs *bookState) carddav.AddressBook {
 	return carddav.AddressBook{
-		Path:     bookPath(book.Slug),
-		Name:     book.Name,
+		Path:     bookPath(bs.Slug),
+		Name:     bs.Name,
 		ReadOnly: true,
 		SupportedAddressData: []carddav.AddressDataType{
 			{ContentType: vcard.MIMEType, Version: "4.0"},
@@ -159,11 +183,11 @@ func (b *Backend) ListAddressBooks(context.Context) ([]carddav.AddressBook, erro
 }
 
 func (b *Backend) GetAddressBook(_ context.Context, p string) (*carddav.AddressBook, error) {
-	book, ok := b.bookAt(p)
+	bs, ok := b.bookAt(p)
 	if !ok {
 		return nil, errNotFound
 	}
-	ab := b.addressBook(book)
+	ab := b.addressBook(bs)
 	return &ab, nil
 }
 
@@ -175,69 +199,99 @@ func (b *Backend) DeleteAddressBook(context.Context, string) error {
 	return errReadOnly
 }
 
-// fetch builds an address object, decoding the card only when needed.
-func (b *Backend) fetch(ctx context.Context, book *Book, id string, withCard bool) (*carddav.AddressObject, error) {
-	if !withCard {
-		entry, err := book.Account.Stat(ctx, id)
-		if err != nil {
-			return nil, httpError(err)
+// lookup finds the Proton ID and version tag behind a file name,
+// refreshing the index once if the name is unknown.
+func (b *Backend) lookup(ctx context.Context, bs *bookState, name string) (string, string, error) {
+	bs.mu.Lock()
+	defer bs.mu.Unlock()
+
+	if !bs.loaded {
+		if err := b.refresh(ctx, bs); err != nil {
+			return "", "", httpError(err)
 		}
-		return &carddav.AddressObject{Path: objectPath(book.Slug, entry.ID), ETag: entry.ETag}, nil
 	}
 
-	got, err := book.Account.Get(ctx, id)
-	if err != nil {
-		return nil, httpError(err)
-	}
-	if len(got.Problems) > 0 && b.OnProblem != nil {
-		b.OnProblem(book.Slug, got.ID, got.Problems)
+	id, ok := bs.byName[name]
+	if !ok {
+		if err := b.refresh(ctx, bs); err != nil {
+			return "", "", httpError(err)
+		}
+		if id, ok = bs.byName[name]; !ok {
+			return "", "", errNotFound
+		}
 	}
 
-	return &carddav.AddressObject{
-		Path: objectPath(book.Slug, got.ID),
-		ETag: got.ETag,
-		Card: got.Card,
-	}, nil
+	return id, bs.byID[id].ETag, nil
 }
 
 func (b *Backend) GetAddressObject(ctx context.Context, p string, _ *carddav.AddressDataRequest) (*carddav.AddressObject, error) {
-	book, id, ok := b.objectAt(p)
+	bs, name, ok := b.objectAt(p)
 	if !ok {
 		return nil, errNotFound
 	}
+
+	id, etag, err := b.lookup(ctx, bs, name)
+	if err != nil {
+		return nil, err
+	}
+
 	// Always with the card: see needCard.
-	return b.fetch(ctx, book, id, true)
-}
-
-func (b *Backend) listObjects(ctx context.Context, p string, withCard bool) ([]carddav.AddressObject, error) {
-	book, ok := b.bookAt(p)
-	if !ok {
-		return nil, errNotFound
-	}
-
-	entries, err := book.Account.List(ctx)
+	got, err := b.card(ctx, bs, id, etag)
 	if err != nil {
 		return nil, httpError(err)
 	}
 
-	out := make([]carddav.AddressObject, 0, len(entries))
-	for _, e := range entries {
-		if !withCard {
-			out = append(out, carddav.AddressObject{Path: objectPath(book.Slug, e.ID), ETag: e.ETag})
-			continue
-		}
+	return &carddav.AddressObject{Path: objectPath(bs.Slug, name), ETag: got.ETag, Card: got.Card}, nil
+}
 
-		ao, err := b.fetch(ctx, book, e.ID, true)
-		if core.IsNotFound(err) {
-			// Deleted elsewhere between the listing and the fetch.
-			continue
-		}
-		if err != nil {
-			return nil, err
-		}
-		out = append(out, *ao)
+func (b *Backend) listObjects(ctx context.Context, p string, withCard bool) ([]carddav.AddressObject, error) {
+	bs, ok := b.bookAt(p)
+	if !ok {
+		return nil, errNotFound
 	}
 
+	bs.mu.Lock()
+	if err := b.refresh(ctx, bs); err != nil {
+		bs.mu.Unlock()
+		return nil, httpError(err)
+	}
+	type item struct{ id, name, etag string }
+	items := make([]item, 0, len(bs.byID))
+	for id, e := range bs.byID {
+		items = append(items, item{id, bs.nameOf[id], e.ETag})
+	}
+	bs.mu.Unlock()
+
+	if !withCard {
+		out := make([]carddav.AddressObject, 0, len(items))
+		for _, it := range items {
+			out = append(out, carddav.AddressObject{Path: objectPath(bs.Slug, it.name), ETag: it.etag})
+		}
+		return out, nil
+	}
+
+	objects := make([]*carddav.AddressObject, len(items))
+	errs := make([]error, len(items))
+	b.parallel(len(items), func(i int) {
+		got, err := b.card(ctx, bs, items[i].id, items[i].etag)
+		if err != nil {
+			errs[i] = err
+			return
+		}
+		objects[i] = &carddav.AddressObject{Path: objectPath(bs.Slug, items[i].name), ETag: got.ETag, Card: got.Card}
+	})
+
+	out := make([]carddav.AddressObject, 0, len(items))
+	for i, ao := range objects {
+		switch {
+		case errs[i] == nil:
+			out = append(out, *ao)
+		case core.IsNotFound(errs[i]):
+			// Deleted elsewhere between the listing and the fetch.
+		default:
+			return nil, httpError(errs[i])
+		}
+	}
 	return out, nil
 }
 
