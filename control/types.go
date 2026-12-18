@@ -1,0 +1,108 @@
+package control
+
+import "time"
+
+// Status describes the running service.
+type Status struct {
+	Version   string `json:"version"`
+	Listen    string `json:"listen"`
+	TrashDays int    `json:"trash_days"`
+	Books     []Book `json:"books"`
+}
+
+// Book is one book of the settings.
+type Book struct {
+	Slug     string `json:"slug"`
+	Name     string `json:"name"`
+	Writable bool   `json:"writable"`
+}
+
+// Thunderbird is what to enter in Thunderbird to add the books.
+type Thunderbird struct {
+	User     string `json:"user"`
+	Location string `json:"location"`
+	Password string `json:"password"`
+}
+
+// LogPage is a run of the service's notes.
+type LogPage struct {
+	Lines []LogLine `json:"lines"`
+}
+
+// WritableRequest turns writing on or off.
+type WritableRequest struct {
+	On bool `json:"on"`
+}
+
+// LogoutResult says what signing out did. Warning, when set, is worded
+// for the user.
+type LogoutResult struct {
+	HadSession      bool   `json:"had_session"`
+	ProtonConfirmed bool   `json:"proton_confirmed"`
+	Warning         string `json:"warning,omitempty"`
+}
+
+// TrashItem is one copy of a deleted contact.
+type TrashItem struct {
+	ID        string    `json:"id"`
+	Name      string    `json:"name"`
+	DeletedAt time.Time `json:"deleted_at"`
+}
+
+// TrashPage lists a book's trash.
+type TrashPage struct {
+	Folder string      `json:"folder"`
+	Items  []TrashItem `json:"items"`
+}
+
+// TrashRemoveRequest names the copies to remove.
+type TrashRemoveRequest struct {
+	IDs []string `json:"ids"`
+}
+
+// TrashRemoveResult lists the copies removed.
+type TrashRemoveResult struct {
+	Removed []TrashItem `json:"removed"`
+}
+
+// TrashEmptyRequest empties a trash; 0 removes every copy.
+type TrashEmptyRequest struct {
+	OlderThanDays int `json:"older_than_days"`
+}
+
+// TrashEmptyResult says how many copies were removed.
+type TrashEmptyResult struct {
+	Removed int `json:"removed"`
+}
+
+// TrashKeepRequest sets after how many days copies are removed; 0 keeps
+// them.
+type TrashKeepRequest struct {
+	Days int `json:"days"`
+}
+
+// LoginRequest starts a sign-in for a book.
+type LoginRequest struct {
+	Slug string `json:"slug"`
+	Name string `json:"name"`
+}
+
+// The states of a sign-in.
+const (
+	LoginWaiting   = "waiting"
+	LoginDone      = "done"
+	LoginFailed    = "failed"
+	LoginCancelled = "cancelled"
+)
+
+// LoginStatus follows a sign-in. URL is the page to open; Error, when
+// the sign-in failed, is worded for the user.
+type LoginStatus struct {
+	ID       string `json:"id"`
+	State    string `json:"state"`
+	URL      string `json:"url"`
+	Slug     string `json:"slug"`
+	Name     string `json:"name,omitempty"`
+	Contacts int    `json:"contacts,omitempty"`
+	Error    string `json:"error,omitempty"`
+}

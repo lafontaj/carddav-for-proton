@@ -5,13 +5,16 @@
 //
 //	carddav-for-proton login <book> ["Display name"]
 //	carddav-for-proton serve
+//	carddav-for-proton status
 //	carddav-for-proton info
 //	carddav-for-proton write <book> on|off
 //	carddav-for-proton trash list|remove|empty|keep ...
 //	carddav-for-proton logout <book>
 //
 // login signs in through Proton's web page and keeps the session in the
-// desktop keyring; serve runs the service; info prints what Thunderbird
+// desktop keyring; serve runs the service; status asks the running
+// service, through its control socket, what it serves; info prints what
+// Thunderbird
 // needs; write lets Thunderbird change the contacts of a book, or stops
 // it; logout closes the session at Proton and forgets it.
 //
@@ -30,12 +33,14 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"net/http"
 	"os"
 	"os/exec"
 	"os/signal"
 	"syscall"
 	"time"
 
+	"github.com/lafontaj/carddav-for-proton/control"
 	"github.com/lafontaj/carddav-for-proton/engine"
 	"github.com/lafontaj/carddav-for-proton/i18n"
 )
@@ -44,6 +49,7 @@ func usage() {
 	fmt.Fprint(os.Stderr, i18n.T(`usage:
   carddav-for-proton login <book> ["Display name"]   sign in through the browser
   carddav-for-proton serve                            run the service
+  carddav-for-proton status                           ask the running service what it serves
   carddav-for-proton info                             show the Thunderbird settings
   carddav-for-proton write <book> on|off              let Thunderbird change contacts, or not
   carddav-for-proton trash list <book>                show the copies of deleted contacts
@@ -81,6 +87,11 @@ func main() {
 			usage()
 		}
 		err = cmdServe(e)
+	case "status":
+		if len(args) != 0 {
+			usage()
+		}
+		err = cmdStatus()
 	case "info":
 		if len(args) != 0 {
 			usage()
@@ -208,16 +219,70 @@ func cmdLogout(e *engine.Engine, slug string) error {
 }
 
 // cmdServe runs the service until it is interrupted, logging its notes
-// on the standard error with the time.
+// on the standard error with the time, and answering the window on the
+// control socket.
 func cmdServe(e *engine.Engine) error {
-	e.Logf = log.Printf
+	ln, err := listenControl(controlSocketPath())
+	if err != nil {
+		return wrap(err, "control socket")
+	}
+
+	logs := control.NewLogBuffer(500)
+	e.Logf = func(format string, args ...any) {
+		log.Printf(format, args...)
+		logs.Printf(format, args...)
+	}
+
+	ctl := &http.Server{Handler: control.NewServer(e, logs).Handler(), ReadHeaderTimeout: 10 * time.Second}
+	go func() { _ = ctl.Serve(ln) }()
+	defer ctl.Close()
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
-	err := e.Serve(ctx)
+	err = e.Serve(ctx)
 	if errors.Is(err, context.Canceled) {
 		return nil
 	}
 	return err
+}
+
+// cmdStatus asks the running service, through the control socket, what
+// it serves.
+func cmdStatus() error {
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+
+	c := control.NewClient(control.UnixDialer(controlSocketPath()))
+	st, err := c.Status(ctx)
+	if errors.Is(err, control.ErrNotRunning) {
+		fmt.Println(i18n.T("The service is not running."))
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+
+	fmt.Println(i18n.T("The service is running (%s), on http://%s/.", st.Version, st.Listen))
+	if len(st.Books) == 0 {
+		fmt.Println(i18n.T("No book yet."))
+	}
+	for _, b := range st.Books {
+		state := i18n.T("read-only")
+		if b.Writable {
+			state = i18n.T("writable")
+		}
+		fmt.Printf("  %-12s %-24s %s\n", b.Slug, b.Name, state)
+	}
+	if st.TrashDays > 0 {
+		fmt.Println(i18n.N("Copies of deleted contacts are removed after %d day.", "Copies of deleted contacts are removed after %d days.", st.TrashDays, st.TrashDays))
+	} else {
+		fmt.Println(i18n.T("Copies of deleted contacts are kept until you remove them."))
+	}
+	return nil
+}
+
+// wrap adds a translated explanation in front of an error.
+func wrap(err error, msgid string, args ...any) error {
+	return fmt.Errorf("%s: %w", i18n.T(msgid, args...), err)
 }
