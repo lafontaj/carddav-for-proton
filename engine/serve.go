@@ -4,8 +4,11 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net"
 	"net/http"
+	"os"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/ProtonMail/go-proton-api"
@@ -15,16 +18,42 @@ import (
 	"github.com/lafontaj/carddav-for-proton/service"
 )
 
-// Serve resumes every stored session and serves the books until ctx ends.
-// A book whose session cannot be resumed is reported and left out; the
-// others are served.
+// liveBook is a book whose session is open.
+type liveBook struct {
+	account *core.Account
+	// close ends the session's client; nil for a test account.
+	close func()
+
+	mu sync.Mutex
+	// uid is the session the client uses, kept up to date when Proton
+	// renews it. A different session in the keyring means the book was
+	// signed in again, and the client must be replaced.
+	uid string
+}
+
+func (lb *liveBook) currentUID() string {
+	lb.mu.Lock()
+	defer lb.mu.Unlock()
+	return lb.uid
+}
+
+// resumeFunc opens the stored session of a book.
+type resumeFunc func(ctx context.Context, slug string) (*liveBook, error)
+
+// DefaultCheckEvery is how often the service looks for a change of its
+// settings made by another program, such as the command line.
+const DefaultCheckEvery = 2 * time.Second
+
+// Serve serves the books until ctx ends. It keeps serving as the settings
+// change: a book added, removed, renamed, made writable or read-only, or
+// signed in again is taken into account within seconds, without losing
+// what the other books hold in memory. It also runs with no book at all,
+// waiting for the first. A book whose session cannot be resumed is
+// reported and left out; the others are served.
 func (e *Engine) Serve(ctx context.Context) error {
 	cfg, err := e.Config()
 	if err != nil {
 		return err
-	}
-	if len(cfg.Books) == 0 {
-		return errors.New(i18n.T("no book to serve; add one with: carddav-for-proton login <book>"))
 	}
 
 	password, err := e.Secrets.LocalPassword()
@@ -35,25 +64,14 @@ func (e *Engine) Serve(ctx context.Context) error {
 	m := e.newManager()
 	defer m.Close()
 
-	var books []*service.Book
-	for _, b := range cfg.Books {
-		acc, err := e.resume(ctx, m, b.Slug)
-		if err != nil {
-			e.logf("%s", i18n.T("book %s: not served: %v", b.Slug, err))
-			continue
+	resume := e.resume
+	if resume == nil {
+		resume = func(ctx context.Context, slug string) (*liveBook, error) {
+			return e.resumeProton(ctx, m, slug)
 		}
-		books = append(books, &service.Book{Slug: b.Slug, Name: b.Name, Account: acc, Writable: b.Writable})
-		if b.Writable {
-			e.logf("%s", i18n.T("book %s: session resumed, writable", b.Slug))
-		} else {
-			e.logf("%s", i18n.T("book %s: session resumed, read-only", b.Slug))
-		}
-	}
-	if len(books) == 0 {
-		return errors.New(i18n.T("no book could be served"))
 	}
 
-	backend, err := service.NewBackend(books...)
+	backend, err := service.NewBackend()
 	if err != nil {
 		return err
 	}
@@ -72,20 +90,21 @@ func (e *Engine) Serve(ctx context.Context) error {
 		e.logf("%s", i18n.T("book %s: contact %s served with problems: %s", book, contactID, strings.Join(codes, ", ")))
 	}
 
+	listener, err := net.Listen("tcp", cfg.Listen)
+	if err != nil {
+		return err
+	}
 	srv := &http.Server{
-		Addr:              cfg.Listen,
 		Handler:           service.Handler(backend, LocalUser, password, e.logf),
 		ReadHeaderTimeout: 10 * time.Second,
 	}
-
 	errc := make(chan error, 1)
-	go func() { errc <- srv.ListenAndServe() }()
-	e.logf("%s", i18n.N("serving %d book on http://%s/", "serving %d books on http://%s/",
-		len(books), len(books), cfg.Listen))
+	go func() { errc <- srv.Serve(listener) }()
 
-	// Build the indexes and load the cards while already listening:
-	// requests arriving meanwhile wait for the index of their book.
-	go backend.Warm(ctx)
+	r := &reloader{e: e, backend: backend, resume: resume, listen: cfg.Listen,
+		addr: listener.Addr().String(), live: map[string]*liveBook{}}
+	defer r.closeAll()
+	r.apply(ctx, cfg)
 
 	// Remove old copies from the trash now, then once a day.
 	go func() {
@@ -102,20 +121,160 @@ func (e *Engine) Serve(ctx context.Context) error {
 		}
 	}()
 
-	select {
-	case err := <-errc:
-		return err
-	case <-ctx.Done():
-		e.logf("%s", i18n.T("stopping"))
-		shutdownCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-		defer cancel()
-		return srv.Shutdown(shutdownCtx)
+	// Apply each change of the settings: at once when it comes from this
+	// process, within seconds when another program made it.
+	every := e.CheckEvery
+	if every <= 0 {
+		every = DefaultCheckEvery
+	}
+	tick := time.NewTicker(every)
+	defer tick.Stop()
+	seen := fileStamp(e.ConfigPath)
+
+	for {
+		select {
+		case err := <-errc:
+			return err
+		case <-ctx.Done():
+			e.logf("%s", i18n.T("stopping"))
+			shutdownCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+			defer cancel()
+			return srv.Shutdown(shutdownCtx)
+		case <-e.changes():
+		case <-tick.C:
+			if now := fileStamp(e.ConfigPath); now == seen {
+				continue
+			}
+		}
+		seen = fileStamp(e.ConfigPath)
+		cfg, err := e.Config()
+		if err != nil {
+			e.logf("%s", i18n.T("settings unreadable, books left as they are: %v", err))
+			continue
+		}
+		r.apply(ctx, cfg)
 	}
 }
 
-// resume reopens a stored session, keeps every renewed token, and unlocks
-// the keys.
-func (e *Engine) resume(ctx context.Context, m *proton.Manager, slug string) (*core.Account, error) {
+// fileStamp tells two versions of a file apart.
+func fileStamp(path string) string {
+	info, err := os.Stat(path)
+	if err != nil {
+		return ""
+	}
+	return fmt.Sprintf("%d %d", info.ModTime().UnixNano(), info.Size())
+}
+
+// reloader keeps the served books in line with the settings.
+type reloader struct {
+	e       *Engine
+	backend *service.Backend
+	resume  resumeFunc
+	listen  string // the address in the settings
+	addr    string // the address actually served
+	live    map[string]*liveBook
+	served  map[string]BookConfig
+}
+
+// apply opens the sessions of new books, replaces those signed in again,
+// closes those of removed books, and hands the result to the backend.
+func (r *reloader) apply(ctx context.Context, cfg *Config) {
+	e := r.e
+	if cfg.Listen != r.listen {
+		e.logf("%s", i18n.T("the listening address changed to %s; restart the service for it to take effect", cfg.Listen))
+	}
+
+	var books []*service.Book
+	next := map[string]*liveBook{}
+	nextServed := map[string]BookConfig{}
+	for _, b := range cfg.Books {
+		lb := r.live[b.Slug]
+		if lb != nil {
+			// Signed in again elsewhere: the keyring holds another
+			// session, and the current client is closed at Proton.
+			if sess, err := e.Secrets.Session(b.Slug); err != nil || sess.UID != lb.currentUID() {
+				lb = nil
+			}
+		}
+
+		isNew := lb == nil
+		if isNew {
+			var err error
+			lb, err = r.resume(ctx, b.Slug)
+			if err != nil {
+				e.logf("%s", i18n.T("book %s: not served: %v", b.Slug, err))
+				continue
+			}
+		}
+		next[b.Slug] = lb
+		nextServed[b.Slug] = b
+		books = append(books, &service.Book{Slug: b.Slug, Name: b.Name, Account: lb.account, Writable: b.Writable})
+
+		old, wasServed := r.served[b.Slug]
+		switch {
+		case isNew && b.Writable:
+			e.logf("%s", i18n.T("book %s: session resumed, writable", b.Slug))
+		case isNew:
+			e.logf("%s", i18n.T("book %s: session resumed, read-only", b.Slug))
+		case wasServed && old.Writable != b.Writable && b.Writable:
+			e.logf("%s", i18n.T("book %s: now writable", b.Slug))
+		case wasServed && old.Writable != b.Writable:
+			e.logf("%s", i18n.T("book %s: now read-only", b.Slug))
+		}
+	}
+
+	fresh, err := r.backend.SetBooks(books...)
+	if err != nil {
+		e.logf("%s", i18n.T("books left as they are: %v", err))
+		for slug, lb := range next {
+			if r.live[slug] != lb && lb.close != nil {
+				lb.close()
+			}
+		}
+		return
+	}
+
+	first := r.served == nil
+	removed := 0
+	for slug, lb := range r.live {
+		if next[slug] != lb {
+			if lb.close != nil {
+				lb.close()
+			}
+			if _, kept := next[slug]; !kept {
+				removed++
+				e.logf("%s", i18n.T("book %s: no longer served", slug))
+			}
+		}
+	}
+	r.live, r.served = next, nextServed
+
+	switch {
+	case len(books) == 0 && (first || removed > 0):
+		e.logf("%s", i18n.T("no book to serve yet; add one with: carddav-for-proton login <book>"))
+	case len(books) > 0 && (first || removed > 0 || len(fresh) > 0):
+		e.logf("%s", i18n.N("serving %d book on http://%s/", "serving %d books on http://%s/",
+			len(books), len(books), r.addr))
+	}
+
+	// Build the new indexes and load their cards while already serving:
+	// requests arriving meanwhile wait for the index of their book.
+	if len(fresh) > 0 {
+		go r.backend.Warm(ctx, fresh...)
+	}
+}
+
+func (r *reloader) closeAll() {
+	for _, lb := range r.live {
+		if lb.close != nil {
+			lb.close()
+		}
+	}
+}
+
+// resumeProton reopens a stored session, keeps every renewed token, and
+// unlocks the keys.
+func (e *Engine) resumeProton(ctx context.Context, m *proton.Manager, slug string) (*liveBook, error) {
 	sess, err := e.Secrets.Session(slug)
 	if err != nil {
 		return nil, errors.New(i18n.T("no session in the keyring (%v); run: carddav-for-proton login %s", err, slug))
@@ -125,11 +284,15 @@ func (e *Engine) resume(ctx context.Context, m *proton.Manager, slug string) (*c
 	if err != nil {
 		return nil, errors.New(i18n.T("Proton refused to resume the session (%v); run: carddav-for-proton login %s", err, slug))
 	}
+	lb := &liveBook{uid: auth.UID, close: c.Close}
 	if err := e.Secrets.UpdateTokens(slug, auth.UID, auth.AccessToken, auth.RefreshToken); err != nil {
 		e.logf("%s", i18n.T("book %s: could not store the renewed session: %v", slug, err))
 	}
 
 	c.AddAuthHandler(func(a proton.Auth) {
+		lb.mu.Lock()
+		lb.uid = a.UID
+		lb.mu.Unlock()
 		if err := e.Secrets.UpdateTokens(slug, a.UID, a.AccessToken, a.RefreshToken); err != nil {
 			e.logf("%s", i18n.T("book %s: could not store the renewed session: %v", slug, err))
 		}
@@ -140,10 +303,11 @@ func (e *Engine) resume(ctx context.Context, m *proton.Manager, slug string) (*c
 
 	keys, err := core.UnlockWithKeyPassword(ctx, c, sess.KeyPassword)
 	if err != nil {
+		c.Close()
 		return nil, err
 	}
-
-	return core.NewAccount(c, keys), nil
+	lb.account = core.NewAccount(c, keys)
+	return lb, nil
 }
 
 // backendNote gives the wording shown to the user for the notes the

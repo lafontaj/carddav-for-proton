@@ -183,10 +183,3 @@ func TestLoginRefusesABadBookName(t *testing.T) {
 		t.Fatal("bad name accepted")
 	}
 }
-
-func TestServeWithoutBooksStopsAtOnce(t *testing.T) {
-	e := newTestEngine(t)
-	if err := e.Serve(context.Background()); err == nil {
-		t.Fatal("served nothing without complaint")
-	}
-}

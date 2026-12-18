@@ -180,7 +180,7 @@ func cmdWrite(e *engine.Engine, slug string, on bool) error {
 	} else {
 		fmt.Println(i18n.T("Book %q is now read-only.", slug))
 	}
-	fmt.Println(i18n.T("Restart the service for the change to take effect."))
+	fmt.Println(i18n.T("A running service applies the change within a few seconds."))
 	return nil
 }
 

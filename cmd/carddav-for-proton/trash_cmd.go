@@ -128,7 +128,6 @@ func cmdTrash(e *engine.Engine, args []string) error {
 		} else {
 			fmt.Println(i18n.N("Copies are now removed after %d day.", "Copies are now removed after %d days.", days, days))
 		}
-		fmt.Println(i18n.T("Restart the service for the change to take effect."))
 
 	default:
 		usage()

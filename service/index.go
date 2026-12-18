@@ -40,9 +40,19 @@ type cachedCard struct {
 	card vcard.Card
 }
 
-// bookState is a served book with its index and its card cache.
+// bookMeta is what can change about a served book without losing its
+// index.
+type bookMeta struct {
+	name     string
+	writable bool
+}
+
+// bookState is a served book with its index and its card cache. Its slug
+// and account never change; read its name and writability through name()
+// and writable(), never through the embedded Book.
 type bookState struct {
 	*Book
+	meta atomic.Pointer[bookMeta]
 
 	// mu guards the index; it is held during a refresh, so that a request
 	// arriving meanwhile waits for a complete index.
@@ -60,14 +70,23 @@ type bookState struct {
 }
 
 func newBookState(b *Book) *bookState {
-	return &bookState{
+	bs := &bookState{
 		Book:   b,
 		byID:   map[string]IndexEntry{},
 		byName: map[string]string{},
 		nameOf: map[string]string{},
 		cards:  map[string]cachedCard{},
 	}
+	bs.setMeta(b.Name, b.Writable)
+	return bs
 }
+
+func (bs *bookState) setMeta(name string, writable bool) {
+	bs.meta.Store(&bookMeta{name: name, writable: writable})
+}
+
+func (bs *bookState) name() string   { return bs.meta.Load().name }
+func (bs *bookState) writable() bool { return bs.meta.Load().writable }
 
 // refresh brings the index up to date with Proton. Only the contacts whose
 // version tag changed are fetched, several at a time. The caller holds
@@ -214,11 +233,24 @@ func (b *Backend) prefetch(ctx context.Context, bs *bookState) {
 	})
 }
 
-// Warm builds every index and loads every card into memory, so that the
-// first requests of a CardDAV client are answered quickly.
-func (b *Backend) Warm(ctx context.Context) {
-	for _, slug := range b.order {
-		bs := b.books[slug]
+// Warm builds the index and loads every card into memory for the books
+// named, or for every served book when none is named, so that the first
+// requests of a CardDAV client are answered quickly. A book no longer
+// served is skipped.
+func (b *Backend) Warm(ctx context.Context, slugs ...string) {
+	var books []*bookState
+	if len(slugs) == 0 {
+		books = b.served()
+	} else {
+		for _, slug := range slugs {
+			if bs, ok := b.book(slug); ok {
+				books = append(books, bs)
+			}
+		}
+	}
+
+	for _, bs := range books {
+		slug := bs.Slug
 		start := time.Now()
 		before := bs.fetches.Load()
 

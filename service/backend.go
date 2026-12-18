@@ -18,6 +18,7 @@ import (
 	"fmt"
 	"net/http"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/emersion/go-vcard"
@@ -65,8 +66,11 @@ type Trash interface {
 // contact is still served; the callback lets the caller log them.
 type ProblemFunc func(book, contactID string, problems []core.Problem)
 
-// Backend implements carddav.Backend for a fixed set of address books.
+// Backend implements carddav.Backend for a set of address books, which
+// SetBooks can change while requests are being served.
 type Backend struct {
+	// mu guards books and order.
+	mu    sync.RWMutex
 	books map[string]*bookState
 	order []string
 
@@ -85,25 +89,82 @@ type Backend struct {
 
 var _ carddav.Backend = (*Backend)(nil)
 
-// NewBackend checks the books and builds the backend.
+// NewBackend checks the books and builds the backend. It may serve no
+// book at all, until SetBooks gives it some.
 func NewBackend(books ...*Book) (*Backend, error) {
 	b := &Backend{books: make(map[string]*bookState)}
+	if _, err := b.SetBooks(books...); err != nil {
+		return nil, err
+	}
+	return b, nil
+}
 
+// checkBooks refuses empty or unsafe slugs, duplicates, and books without
+// an account.
+func checkBooks(books []*Book) error {
+	seen := map[string]bool{}
 	for _, book := range books {
 		if book.Slug == "" || strings.ContainsAny(book.Slug, "/.") {
-			return nil, fmt.Errorf("invalid book slug %q", book.Slug)
+			return fmt.Errorf("invalid book slug %q", book.Slug)
 		}
-		if _, dup := b.books[book.Slug]; dup {
-			return nil, fmt.Errorf("duplicate book slug %q", book.Slug)
+		if seen[book.Slug] {
+			return fmt.Errorf("duplicate book slug %q", book.Slug)
 		}
+		seen[book.Slug] = true
 		if book.Account == nil {
-			return nil, fmt.Errorf("book %q has no account", book.Slug)
+			return fmt.Errorf("book %q has no account", book.Slug)
 		}
-		b.books[book.Slug] = newBookState(book)
-		b.order = append(b.order, book.Slug)
+	}
+	return nil
+}
+
+// SetBooks replaces the served books and returns the slugs of those that
+// are new, which the caller may warm. A book keeping its slug and its
+// account keeps its index and its cards in memory; only its name and
+// whether it is writable change. A book given another account starts
+// afresh. On error, nothing changes.
+func (b *Backend) SetBooks(books ...*Book) ([]string, error) {
+	if err := checkBooks(books); err != nil {
+		return nil, err
 	}
 
-	return b, nil
+	b.mu.Lock()
+	defer b.mu.Unlock()
+
+	next := make(map[string]*bookState, len(books))
+	order := make([]string, 0, len(books))
+	var fresh []string
+	for _, book := range books {
+		if old, ok := b.books[book.Slug]; ok && old.Account == book.Account {
+			old.setMeta(book.Name, book.Writable)
+			next[book.Slug] = old
+		} else {
+			next[book.Slug] = newBookState(book)
+			fresh = append(fresh, book.Slug)
+		}
+		order = append(order, book.Slug)
+	}
+	b.books, b.order = next, order
+	return fresh, nil
+}
+
+// book returns the served book with this slug.
+func (b *Backend) book(slug string) (*bookState, bool) {
+	b.mu.RLock()
+	defer b.mu.RUnlock()
+	bs, ok := b.books[slug]
+	return bs, ok
+}
+
+// served returns the served books in order.
+func (b *Backend) served() []*bookState {
+	b.mu.RLock()
+	defer b.mu.RUnlock()
+	out := make([]*bookState, 0, len(b.order))
+	for _, slug := range b.order {
+		out = append(out, b.books[slug])
+	}
+	return out
 }
 
 func (b *Backend) logf(format string, args ...any) {
@@ -143,8 +204,7 @@ func (b *Backend) bookAt(p string) (*bookState, bool) {
 	if !ok || strings.Contains(slug, "/") {
 		return nil, false
 	}
-	bs, ok := b.books[slug]
-	return bs, ok
+	return b.book(slug)
 }
 
 // objectAt returns the book and file name of an address object path.
@@ -161,15 +221,15 @@ func (b *Backend) objectAt(p string) (*bookState, string, bool) {
 	if !ok || name == "" || strings.Contains(name, "/") {
 		return nil, "", false
 	}
-	bs, ok := b.books[slug]
+	bs, ok := b.book(slug)
 	return bs, name, ok
 }
 
 func (b *Backend) addressBook(bs *bookState) carddav.AddressBook {
 	return carddav.AddressBook{
 		Path:     bookPath(bs.Slug),
-		Name:     bs.Name,
-		ReadOnly: !bs.Writable,
+		Name:     bs.name(),
+		ReadOnly: !bs.writable(),
 		SupportedAddressData: []carddav.AddressDataType{
 			{ContentType: vcard.MIMEType, Version: "4.0"},
 		},
@@ -194,9 +254,10 @@ func (b *Backend) AddressBookHomeSetPath(context.Context) (string, error) {
 }
 
 func (b *Backend) ListAddressBooks(context.Context) ([]carddav.AddressBook, error) {
-	out := make([]carddav.AddressBook, 0, len(b.order))
-	for _, slug := range b.order {
-		out = append(out, b.addressBook(b.books[slug]))
+	books := b.served()
+	out := make([]carddav.AddressBook, 0, len(books))
+	for _, bs := range books {
+		out = append(out, b.addressBook(bs))
 	}
 	return out, nil
 }
@@ -365,7 +426,7 @@ func (b *Backend) PutAddressObject(ctx context.Context, p string, card vcard.Car
 	if !ok {
 		return nil, errNotFound
 	}
-	if !bs.Writable {
+	if !bs.writable() {
 		return nil, errReadOnly
 	}
 	if opts == nil {
@@ -436,7 +497,7 @@ func (b *Backend) DeleteAddressObject(ctx context.Context, p string) error {
 	if !ok {
 		return errNotFound
 	}
-	if !bs.Writable {
+	if !bs.writable() {
 		return errReadOnly
 	}
 	if b.Trash == nil {

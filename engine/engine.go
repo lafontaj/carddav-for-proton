@@ -45,8 +45,36 @@ type Engine struct {
 	// nil drops them.
 	Logf func(format string, args ...any)
 
+	// CheckEvery is how often the running service looks for a change
+	// of the settings made by another program; 0 means
+	// DefaultCheckEvery.
+	CheckEvery time.Duration
+
 	// mu serialises the changes to the settings file.
 	mu sync.Mutex
+
+	// changed tells the running service that this process changed the
+	// settings.
+	changedOnce sync.Once
+	changed     chan struct{}
+
+	// resume replaces the opening of a session at Proton, in tests.
+	resume resumeFunc
+}
+
+// changes returns the channel on which the running service learns that
+// this process changed the settings.
+func (e *Engine) changes() chan struct{} {
+	e.changedOnce.Do(func() { e.changed = make(chan struct{}, 1) })
+	return e.changed
+}
+
+// notifyChange wakes the running service, if any, without ever waiting.
+func (e *Engine) notifyChange() {
+	select {
+	case e.changes() <- struct{}{}:
+	default:
+	}
 }
 
 func (e *Engine) logf(format string, args ...any) {
@@ -83,7 +111,11 @@ func (e *Engine) update(change func(*Config) error) error {
 	if err := change(cfg); err != nil {
 		return err
 	}
-	return cfg.Save(e.ConfigPath)
+	if err := cfg.Save(e.ConfigPath); err != nil {
+		return err
+	}
+	e.notifyChange()
+	return nil
 }
 
 // SetWritable lets Thunderbird change the contacts of a book, or stops
