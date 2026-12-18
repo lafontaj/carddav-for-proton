@@ -1,0 +1,476 @@
+// Package ui is the window of the Linux program. It shows the books of
+// the running service and drives it through the control channel; it
+// never reads the settings or the keyring itself.
+//
+// Every text goes through i18n, like the rest of the program; Fyne's own
+// translations are not used.
+package ui
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"net/url"
+	"regexp"
+	"strings"
+	"sync"
+	"time"
+
+	"fyne.io/fyne/v2"
+	"fyne.io/fyne/v2/app"
+	"fyne.io/fyne/v2/container"
+	"fyne.io/fyne/v2/dialog"
+	"fyne.io/fyne/v2/widget"
+
+	"github.com/lafontaj/carddav-for-proton/control"
+	"github.com/lafontaj/carddav-for-proton/engine"
+	"github.com/lafontaj/carddav-for-proton/i18n"
+)
+
+// AppID names the application to the desktop.
+const AppID = "io.github.lafontaj.carddav-for-proton"
+
+// How often the window asks the service where it stands.
+const (
+	statusEvery = 3 * time.Second
+	loginEvery  = time.Second
+)
+
+// maxLogLines is how many lines of the service's journal the window keeps.
+const maxLogLines = 400
+
+// slugPattern is the rule of engine.ValidSlug, checked before asking.
+var slugPattern = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,31}$`)
+
+// Options are what the program gives the window.
+type Options struct {
+	// Client reaches the running service.
+	Client *control.Client
+	// StartCommand is what to run to start the service, shown when it
+	// does not answer.
+	StartCommand string
+}
+
+// window holds the widgets and the last state shown.
+type window struct {
+	opts Options
+	app  fyne.App
+	win  fyne.Window
+
+	banner     *widget.Label
+	bannerBox  *fyne.Container
+	books      *fyne.Container
+	addButton  *widget.Button
+	serviceTxt *widget.Label
+	logTxt     *widget.Label
+	logScroll  *container.Scroll
+
+	mu       sync.Mutex
+	lastKey  string
+	lastSeq  int64
+	logLines []string
+	running  bool
+}
+
+// Run opens the window and returns when it is closed.
+func Run(opts Options) {
+	a := app.NewWithID(AppID)
+	w := &window{opts: opts, app: a, win: a.NewWindow(i18n.T("Proton contacts for Thunderbird"))}
+	w.build()
+
+	// Fyne cannot tell the size of the screen: this size fits a
+	// 1024 × 600 screen, and the content scrolls when it needs more.
+	w.win.Resize(fyne.NewSize(820, 500))
+	w.win.CenterOnScreen()
+
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	go w.poll(ctx)
+
+	w.win.ShowAndRun()
+}
+
+func (w *window) build() {
+	w.banner = widget.NewLabel("")
+	w.banner.Wrapping = fyne.TextWrapWord
+	w.bannerBox = container.NewVBox(w.banner, widget.NewSeparator())
+	w.bannerBox.Hide()
+
+	w.books = container.NewVBox()
+	w.addButton = widget.NewButton(i18n.T("Add a book…"), func() { w.askNewBook() })
+	booksTab := container.NewBorder(nil, container.NewHBox(w.addButton), nil, nil,
+		container.NewVScroll(w.books))
+
+	w.serviceTxt = widget.NewLabel("")
+	w.serviceTxt.Wrapping = fyne.TextWrapWord
+	w.logTxt = widget.NewLabel("")
+	w.logTxt.TextStyle = fyne.TextStyle{Monospace: true}
+	w.logScroll = container.NewScroll(w.logTxt)
+	stateTab := container.NewBorder(
+		container.NewVBox(w.serviceTxt, widget.NewSeparator(), widget.NewLabel(i18n.T("Latest lines of the service's journal:"))),
+		nil, nil, nil, w.logScroll)
+
+	tabs := container.NewAppTabs(
+		container.NewTabItem(i18n.T("Books"), booksTab),
+		container.NewTabItem(i18n.T("State"), stateTab),
+	)
+	w.win.SetContent(container.NewBorder(w.bannerBox, nil, nil, nil, tabs))
+	w.showNotRunning(false)
+}
+
+// poll asks the service where it stands, now and then regularly.
+func (w *window) poll(ctx context.Context) {
+	tick := time.NewTicker(statusEvery)
+	defer tick.Stop()
+	for {
+		w.refresh(ctx)
+		select {
+		case <-ctx.Done():
+			return
+		case <-tick.C:
+		}
+	}
+}
+
+// refresh reads the status and the new journal lines, then updates the
+// window on its own thread.
+func (w *window) refresh(ctx context.Context) {
+	rctx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	defer cancel()
+
+	st, err := w.opts.Client.Status(rctx)
+	if err != nil {
+		fyne.Do(func() { w.showError(err) })
+		return
+	}
+
+	w.mu.Lock()
+	after := w.lastSeq
+	w.mu.Unlock()
+	lines, _ := w.opts.Client.Log(rctx, after)
+
+	fyne.Do(func() {
+		w.showStatus(st)
+		w.addLog(lines)
+	})
+}
+
+// showError tells that the service does not answer, or why a status
+// request failed.
+func (w *window) showError(err error) {
+	if errors.Is(err, control.ErrNotRunning) {
+		w.showNotRunning(true)
+		return
+	}
+	w.banner.SetText(i18n.T("The service does not answer as expected: %v", err))
+	w.bannerBox.Show()
+}
+
+func (w *window) showNotRunning(notRunning bool) {
+	w.mu.Lock()
+	w.running = !notRunning
+	w.mu.Unlock()
+	if !notRunning {
+		w.bannerBox.Hide()
+		return
+	}
+	w.banner.SetText(i18n.T("The service is not running, so Thunderbird cannot reach the contacts and nothing can be changed here. Start it in a terminal with:\n%s", w.opts.StartCommand))
+	w.bannerBox.Show()
+	w.addButton.Disable()
+	w.books.Objects = nil
+	w.books.Add(widget.NewLabel(i18n.T("Waiting for the service…")))
+	w.books.Refresh()
+	w.serviceTxt.SetText(i18n.T("The service is not running."))
+	w.mu.Lock()
+	w.lastKey = ""
+	w.mu.Unlock()
+}
+
+func (w *window) showStatus(st *control.Status) {
+	w.showNotRunning(false)
+	w.addButton.Enable()
+	w.serviceTxt.SetText(i18n.T("The service is running (%s).\nThunderbird reaches it at http://%s/.", st.Version, st.Listen))
+
+	// Rebuild the rows only when something shown changed, so that a
+	// click is never lost under a refresh.
+	key := fmt.Sprintf("%+v", st.Books)
+	w.mu.Lock()
+	same := key == w.lastKey
+	w.lastKey = key
+	w.mu.Unlock()
+	if same {
+		return
+	}
+
+	w.books.Objects = nil
+	if len(st.Books) == 0 {
+		w.books.Add(widget.NewLabel(i18n.T("No book yet. Add one to see the contacts of a Proton account in Thunderbird.")))
+	}
+	for i, b := range st.Books {
+		if i > 0 {
+			w.books.Add(widget.NewSeparator())
+		}
+		w.books.Add(w.bookRow(b))
+	}
+	w.books.Refresh()
+}
+
+// stateText words where a book stands.
+func stateText(b control.Book) string {
+	switch b.State {
+	case engine.BookReady:
+		return i18n.N("Served: %d contact.", "Served: %d contacts.", b.Contacts, b.Contacts)
+	case engine.BookPreparing:
+		return i18n.T("Loading the contacts…")
+	case engine.BookFailed:
+		return i18n.T("Not served: %s", b.Error)
+	default:
+		return i18n.T("Waiting for the service to take it up…")
+	}
+}
+
+func (w *window) bookRow(b control.Book) fyne.CanvasObject {
+	title := widget.NewLabelWithStyle(b.Name, fyne.TextAlignLeading, fyne.TextStyle{Bold: true})
+	account := b.Account
+	if account == "" {
+		account = i18n.T("account not known yet")
+	}
+	ident := widget.NewLabel(i18n.T("Proton account: %s · short name: %s", account, b.Slug))
+	ident.Wrapping = fyne.TextWrapWord
+	state := widget.NewLabel(stateText(b))
+	state.Wrapping = fyne.TextWrapWord
+
+	write := widget.NewCheck(i18n.T("Thunderbird may change, add and delete contacts"), nil)
+	write.SetChecked(b.Writable)
+	write.OnChanged = func(on bool) {
+		write.Disable()
+		go func() {
+			ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+			defer cancel()
+			err := w.opts.Client.SetWritable(ctx, b.Slug, on)
+			fyne.Do(func() {
+				write.Enable()
+				if err != nil {
+					w.inform(i18n.T("Not changed"), err.Error())
+					w.forceRefresh()
+				}
+			})
+		}()
+	}
+
+	reconnect := widget.NewButton(i18n.T("Sign in again…"), func() { w.startLogin(b.Slug, b.Name, true) })
+	logout := widget.NewButton(i18n.T("Disconnect…"), func() { w.confirmLogout(b) })
+
+	return container.NewVBox(title, ident, state, write, container.NewHBox(reconnect, logout))
+}
+
+// forceRefresh redraws the rows at the next status, even unchanged.
+func (w *window) forceRefresh() {
+	w.mu.Lock()
+	w.lastKey = ""
+	w.mu.Unlock()
+	go w.refresh(context.Background())
+}
+
+func (w *window) addLog(lines []control.LogLine) {
+	if len(lines) == 0 {
+		return
+	}
+	w.mu.Lock()
+	for _, l := range lines {
+		w.logLines = append(w.logLines, l.Time.Format("15:04:05")+"  "+l.Text)
+		w.lastSeq = l.Seq
+	}
+	if len(w.logLines) > maxLogLines {
+		w.logLines = w.logLines[len(w.logLines)-maxLogLines:]
+	}
+	text := strings.Join(w.logLines, "\n")
+	w.mu.Unlock()
+
+	w.logTxt.SetText(text)
+	w.logScroll.ScrollToBottom()
+}
+
+// inform shows a message with a button worded by us.
+func (w *window) inform(title, message string) {
+	l := widget.NewLabel(message)
+	l.Wrapping = fyne.TextWrapWord
+	d := dialog.NewCustom(title, i18n.T("Close"), l, w.win)
+	d.Resize(fyne.NewSize(460, 0))
+	d.Show()
+}
+
+func (w *window) confirmLogout(b control.Book) {
+	msg := i18n.T("Disconnect the book “%s” (%s)?\n\n"+
+		"The session is closed at Proton and the service stops serving this book. "+
+		"Thunderbird keeps the book in its list until you remove it there; it can no longer synchronise it.\n"+
+		"The contacts stay as they are at Proton; nothing is deleted there.\n"+
+		"The copies in this book's trash are kept.\n\n"+
+		"To see this account again, add the book anew.", b.Name, b.Account)
+	l := widget.NewLabel(msg)
+	l.Wrapping = fyne.TextWrapWord
+	d := dialog.NewCustomConfirm(i18n.T("Disconnect"), i18n.T("Disconnect"), i18n.T("Cancel"), l, func(ok bool) {
+		if !ok {
+			return
+		}
+		go func() {
+			ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+			defer cancel()
+			res, err := w.opts.Client.Logout(ctx, b.Slug)
+			fyne.Do(func() {
+				switch {
+				case err != nil:
+					w.inform(i18n.T("Not disconnected"), err.Error())
+				case res.Warning != "":
+					w.inform(i18n.T("Disconnected"), i18n.T("The book “%s” is removed.\n%s", b.Name, res.Warning))
+				default:
+					w.inform(i18n.T("Disconnected"), i18n.T("The book “%s” is removed, and its session is closed at Proton.", b.Name))
+				}
+				w.forceRefresh()
+			})
+		}()
+	}, w.win)
+	d.Resize(fyne.NewSize(500, 0))
+	d.Show()
+}
+
+// askNewBook asks the short name and the displayed name of a new book.
+func (w *window) askNewBook() {
+	slug := widget.NewEntry()
+	slug.SetPlaceHolder(i18n.T("such as: personal"))
+	slug.Validator = func(s string) error {
+		if !slugPattern.MatchString(s) {
+			return errors.New(i18n.T("lower-case letters, digits and dashes"))
+		}
+		return nil
+	}
+	name := widget.NewEntry()
+	name.SetPlaceHolder(i18n.T("such as: Proton personal"))
+
+	items := []*widget.FormItem{
+		widget.NewFormItem(i18n.T("Short name"), slug),
+		widget.NewFormItem(i18n.T("Name shown in Thunderbird"), name),
+	}
+	items[0].HintText = i18n.T("Lower-case letters, digits and dashes; it names the book in the address.")
+	d := dialog.NewForm(i18n.T("Add a book"), i18n.T("Continue"), i18n.T("Cancel"), items, func(ok bool) {
+		if ok {
+			w.startLogin(slug.Text, strings.TrimSpace(name.Text), false)
+		}
+	}, w.win)
+	d.Resize(fyne.NewSize(500, 0))
+	d.Show()
+}
+
+// startLogin asks the service for a sign-in, shows the address to open
+// and follows the sign-in to its end. Nothing opens by itself: the
+// address can go to any browser profile or another device.
+func (w *window) startLogin(slug, name string, again bool) {
+	go func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+		st, err := w.opts.Client.StartLogin(ctx, slug, name)
+		cancel()
+		fyne.Do(func() {
+			if err != nil {
+				w.inform(i18n.T("Sign-in not started"), err.Error())
+				return
+			}
+			w.showLogin(st, again)
+		})
+	}()
+}
+
+func (w *window) showLogin(st *control.LoginStatus, again bool) {
+	intro := i18n.T("Open this address in the browser where the right Proton account can sign in, then sign in there. It also works in another browser profile or on another device.")
+	if again {
+		intro = i18n.T("Sign in again with the same Proton account. Open this address in the browser where that account can sign in.")
+	}
+	introLbl := widget.NewLabel(intro)
+	introLbl.Wrapping = fyne.TextWrapWord
+	warn := widget.NewLabel(i18n.T("If Proton offers several accounts, choose the one this book is for: the first account to sign in on this page gets the book."))
+	warn.Wrapping = fyne.TextWrapWord
+
+	addr := widget.NewEntry()
+	addr.SetText(st.URL)
+	addr.Disable()
+
+	progress := widget.NewProgressBarInfinite()
+	waiting := widget.NewLabel(i18n.T("Waiting for the sign-in…"))
+
+	var d *dialog.CustomDialog
+	done := make(chan struct{})
+	var once sync.Once
+	finish := func() { once.Do(func() { close(done) }) }
+
+	copyBtn := widget.NewButton(i18n.T("Copy the address"), func() {
+		w.app.Clipboard().SetContent(st.URL)
+		waiting.SetText(i18n.T("Address copied. Waiting for the sign-in…"))
+	})
+	openBtn := widget.NewButton(i18n.T("Open in the default browser"), func() {
+		if u, err := url.Parse(st.URL); err == nil {
+			_ = w.app.OpenURL(u)
+		}
+	})
+	cancelBtn := widget.NewButton(i18n.T("Cancel"), func() {
+		finish()
+		d.Hide()
+		go func() {
+			ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+			defer cancel()
+			_ = w.opts.Client.CancelLogin(ctx, st.ID)
+		}()
+	})
+
+	content := container.NewVBox(introLbl, warn, addr, container.NewHBox(copyBtn, openBtn), progress, waiting)
+	d = dialog.NewCustomWithoutButtons(i18n.T("Sign in to Proton"), content, w.win)
+	d.SetButtons([]fyne.CanvasObject{cancelBtn})
+	d.Resize(fyne.NewSize(560, 0))
+	d.Show()
+
+	go func() {
+		tick := time.NewTicker(loginEvery)
+		defer tick.Stop()
+		for {
+			select {
+			case <-done:
+				return
+			case <-tick.C:
+			}
+			ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+			cur, err := w.opts.Client.Login(ctx, st.ID)
+			cancel()
+			if err != nil {
+				continue
+			}
+			switch cur.State {
+			case control.LoginWaiting:
+				continue
+			case control.LoginDone:
+				finish()
+				fyne.Do(func() {
+					d.Hide()
+					account := cur.Account
+					if account == "" {
+						account = i18n.T("(account not given by Proton)")
+					}
+					w.inform(i18n.T("Signed in"), i18n.N(
+						"Signed in to %s.\n%d contact can be read.\nThe book “%s” is ready in Thunderbird within a few seconds.",
+						"Signed in to %s.\n%d contacts can be read.\nThe book “%s” is ready in Thunderbird within a few seconds.",
+						cur.Contacts, account, cur.Contacts, cur.Name))
+					w.forceRefresh()
+				})
+				return
+			case control.LoginFailed:
+				finish()
+				fyne.Do(func() {
+					d.Hide()
+					w.inform(i18n.T("Sign-in failed"), cur.Error)
+				})
+				return
+			default:
+				finish()
+				fyne.Do(func() { d.Hide() })
+				return
+			}
+		}
+	}()
+}

@@ -3,6 +3,7 @@
 //
 // Usage:
 //
+//	carddav-for-proton
 //	carddav-for-proton login <book> ["Display name"]
 //	carddav-for-proton serve
 //	carddav-for-proton status
@@ -11,7 +12,8 @@
 //	carddav-for-proton trash list|remove|empty|keep ...
 //	carddav-for-proton logout <book>
 //
-// login signs in through Proton's web page and keeps the session in the
+// Without arguments, it opens the window, which drives the running
+// service. login signs in through Proton's web page and keeps the session in the
 // desktop keyring; serve runs the service; status asks the running
 // service, through its control socket, what it serves; info prints what
 // Thunderbird
@@ -43,10 +45,12 @@ import (
 	"github.com/lafontaj/carddav-for-proton/control"
 	"github.com/lafontaj/carddav-for-proton/engine"
 	"github.com/lafontaj/carddav-for-proton/i18n"
+	"github.com/lafontaj/carddav-for-proton/ui"
 )
 
 func usage() {
 	fmt.Fprint(os.Stderr, i18n.T(`usage:
+  carddav-for-proton                                  open the window
   carddav-for-proton login <book> ["Display name"]   sign in through the browser
   carddav-for-proton serve                            run the service
   carddav-for-proton status                           ask the running service what it serves
@@ -63,7 +67,8 @@ func usage() {
 
 func main() {
 	if len(os.Args) < 2 {
-		usage()
+		cmdWindow()
+		return
 	}
 
 	e, err := newEngine()
@@ -250,6 +255,18 @@ func cmdServe(e *engine.Engine) error {
 		return nil
 	}
 	return err
+}
+
+// cmdWindow opens the window.
+func cmdWindow() {
+	self, err := os.Executable()
+	if err != nil {
+		self = "carddav-for-proton"
+	}
+	ui.Run(ui.Options{
+		Client:       control.NewClient(control.UnixDialer(controlSocketPath())),
+		StartCommand: self + " serve",
+	})
 }
 
 // cmdStatus asks the running service, through the control socket, what
