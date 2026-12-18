@@ -199,3 +199,32 @@ func TestBackendNotesAreWorded(t *testing.T) {
 		t.Errorf("unlisted format: %q", got)
 	}
 }
+
+func TestWritableIsOffByDefaultAndSurvivesARename(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "config.json")
+	cfg := &Config{Listen: DefaultListen}
+	cfg.SetBook(BookConfig{Slug: "personal", Name: "A"})
+
+	if b, _ := cfg.Book("personal"); b.Writable {
+		t.Fatal("a new book is writable")
+	}
+	if !cfg.SetWritable("personal", true) {
+		t.Fatal("SetWritable did not find the book")
+	}
+	if cfg.SetWritable("missing", true) {
+		t.Error("SetWritable invented a book")
+	}
+
+	// Signing in again renames the book; it must not reset writing.
+	cfg.SetBook(BookConfig{Slug: "personal", Name: "B"})
+	if err := cfg.Save(path); err != nil {
+		t.Fatal(err)
+	}
+	got, err := LoadConfig(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if b, _ := got.Book("personal"); !b.Writable || b.Name != "B" {
+		t.Errorf("after rename: %+v", b)
+	}
+}

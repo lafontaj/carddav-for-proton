@@ -6,14 +6,16 @@
 //	carddav-for-proton login <book> ["Display name"]
 //	carddav-for-proton serve
 //	carddav-for-proton info
+//	carddav-for-proton write <book> on|off
 //	carddav-for-proton logout <book>
 //
 // login signs in through Proton's web page and keeps the session in the
 // desktop keyring; serve runs the service; info prints what Thunderbird
-// needs; logout closes the session at Proton and forgets it.
+// needs; write lets Thunderbird change the contacts of a book, or stops
+// it; logout closes the session at Proton and forgets it.
 //
-// This version is read-only: Thunderbird can read the contacts but every
-// change is refused.
+// Books are read-only until writing is turned on. Deleting contacts is
+// refused in every case for now.
 //
 // Every text meant for the user goes through i18n.T or i18n.N, so that it
 // can be translated later.
@@ -59,6 +61,7 @@ func usage() {
   carddav-for-proton login <book> ["Display name"]   sign in through the browser
   carddav-for-proton serve                            run the service
   carddav-for-proton info                             show the Thunderbird settings
+  carddav-for-proton write <book> on|off              let Thunderbird change contacts, or not
   carddav-for-proton logout <book>                    sign out and forget the book
 `))
 	os.Exit(2)
@@ -96,6 +99,11 @@ func main() {
 			usage()
 		}
 		err = cmdInfo(configPath, secrets)
+	case "write":
+		if len(args) != 2 || (args[1] != "on" && args[1] != "off") {
+			usage()
+		}
+		err = cmdWrite(configPath, args[0], args[1] == "on")
 	case "logout":
 		if len(args) != 1 {
 			usage()
@@ -233,9 +241,36 @@ func cmdInfo(configPath string, secrets *Secrets) error {
 	fmt.Println(i18n.T("  Password:  %s", password))
 	fmt.Println(i18n.T("Books:"))
 	for _, b := range cfg.Books {
-		fmt.Printf("  %-12s %s\n", b.Slug, b.Name)
+		state := i18n.T("read-only")
+		if b.Writable {
+			state = i18n.T("writable")
+		}
+		fmt.Printf("  %-12s %-24s %s\n", b.Slug, b.Name, state)
 	}
 	fmt.Println(i18n.T("Settings file: %s", configPath))
+	return nil
+}
+
+// cmdWrite turns writing on or off for a book. The running service reads
+// the setting when it starts.
+func cmdWrite(configPath, slug string, on bool) error {
+	cfg, err := LoadConfig(configPath)
+	if err != nil {
+		return err
+	}
+	if !cfg.SetWritable(slug, on) {
+		return errors.New(i18n.T("no book named %q", slug))
+	}
+	if err := cfg.Save(configPath); err != nil {
+		return err
+	}
+
+	if on {
+		fmt.Println(i18n.T("Book %q is now writable: Thunderbird can create and change its contacts. Deleting stays refused.", slug))
+	} else {
+		fmt.Println(i18n.T("Book %q is now read-only.", slug))
+	}
+	fmt.Println(i18n.T("Restart the service for the change to take effect."))
 	return nil
 }
 
@@ -321,8 +356,12 @@ func cmdServe(configPath string, secrets *Secrets) error {
 			log.Print(i18n.T("book %s: not served: %v", b.Slug, err))
 			continue
 		}
-		books = append(books, &service.Book{Slug: b.Slug, Name: b.Name, Account: acc})
-		log.Print(i18n.T("book %s: session resumed", b.Slug))
+		books = append(books, &service.Book{Slug: b.Slug, Name: b.Name, Account: acc, Writable: b.Writable})
+		if b.Writable {
+			log.Print(i18n.T("book %s: session resumed, writable", b.Slug))
+		} else {
+			log.Print(i18n.T("book %s: session resumed, read-only", b.Slug))
+		}
 	}
 	if len(books) == 0 {
 		return errors.New(i18n.T("no book could be served"))
@@ -352,7 +391,7 @@ func cmdServe(configPath string, secrets *Secrets) error {
 
 	errc := make(chan error, 1)
 	go func() { errc <- srv.ListenAndServe() }()
-	log.Print(i18n.N("serving %d book on http://%s/ (read-only)", "serving %d books on http://%s/ (read-only)",
+	log.Print(i18n.N("serving %d book on http://%s/", "serving %d books on http://%s/",
 		len(books), len(books), cfg.Listen))
 
 	// Build the indexes and load the cards while already listening:
@@ -391,6 +430,14 @@ func translateBackendNote(format string, args ...any) string {
 		return i18n.T("book %s: index cache not saved: %v", args...)
 	case "book %s: contact %s not prefetched: %v":
 		return i18n.T("book %s: contact %s not prefetched: %v", args...)
+	case "book %s: contact %s changed":
+		return i18n.T("book %s: contact %s changed", args...)
+	case "book %s: contact %s created":
+		return i18n.T("book %s: contact %s created", args...)
+	case "book %s: change refused: %v":
+		return i18n.T("book %s: change refused: %v", args...)
+	case "book %s: index not refreshed after a change: %v":
+		return i18n.T("book %s: index not refreshed after a change: %v", args...)
 	}
 	return fmt.Sprintf(format, args...)
 }

@@ -24,6 +24,15 @@ const (
 	CodeSignature Code = "signature"
 	// CodeParse: a card was not valid vCard.
 	CodeParse Code = "parse"
+	// CodeConflict: the contact changed at Proton since the client read
+	// it; nothing was written.
+	CodeConflict Code = "conflict"
+	// CodeRefused: Proton refused the write, for instance an invalid
+	// address.
+	CodeRefused Code = "refused"
+	// CodeUnsafe: a card of the contact cannot be read, so writing would
+	// lose it; nothing was written.
+	CodeUnsafe Code = "unsafe"
 )
 
 // Error carries a Code and the underlying cause.

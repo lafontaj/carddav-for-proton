@@ -27,6 +27,13 @@ type FakeContacts struct {
 	// GetContactCalls counts the calls to GetContact, so that tests can
 	// check what a cache saves.
 	GetContactCalls int
+
+	// Updates counts accepted UpdateContact calls.
+	Updates int
+
+	// Keys, when set, lets the fake check signatures and open encrypted
+	// cards, as Proton does with the account's keys.
+	Keys *crypto.KeyRing
 }
 
 // NewFakeContacts returns an empty fake.
@@ -172,4 +179,182 @@ func (f *FakeContacts) Remove(id string) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	delete(f.contacts, id)
+}
+
+// Proton's refusal codes, as documented by pcontacts.
+const (
+	codeBadCards     proton.Code = 2001  // signature, version, field placement, email without group
+	codeMissingField proton.Code = 2002  // no FN or no UID in the signed card
+	codeBadType      proton.Code = 2011  // unknown card type
+	codeDuplicateUID proton.Code = 2500  // a contact with this UID exists
+	codeTwoSigned    proton.Code = 13060 // more than one signed card
+)
+
+func refuse(code proton.Code, msg string) *proton.APIError {
+	return &proton.APIError{Status: 400, Code: code, Message: msg}
+}
+
+// signedCardFields are the fields Proton accepts in the signed card.
+func signedCardField(name string) bool {
+	switch name {
+	case vcard.FieldVersion, vcard.FieldProductID, vcard.FieldFormattedName,
+		vcard.FieldUID, vcard.FieldEmail, vcard.FieldKey:
+		return true
+	}
+	return len(name) > 5 && name[:5] == "X-PM-"
+}
+
+// validate applies the rules Proton applies to the cards of a contact.
+// It returns the UID of the contact. Signatures are checked when Keys is
+// set.
+func (f *FakeContacts) validate(cards proton.Cards) (string, *proton.APIError) {
+	signedCount, uid := 0, ""
+
+	for _, c := range cards {
+		if c.Type > proton.CardTypeEncrypted|proton.CardTypeSigned {
+			return "", refuse(codeBadType, "unknown card type")
+		}
+
+		data := c.Data
+		if c.Type&proton.CardTypeEncrypted != 0 && f.Keys != nil {
+			msg, err := crypto.NewPGPMessageFromArmored(c.Data)
+			if err != nil {
+				return "", refuse(codeBadCards, "bad encrypted card")
+			}
+			plain, err := f.Keys.Decrypt(msg, nil, crypto.GetUnixTime())
+			if err != nil {
+				return "", refuse(codeBadCards, "encrypted card does not open")
+			}
+			data = plain.GetString()
+		}
+
+		if c.Type&proton.CardTypeSigned != 0 && f.Keys != nil {
+			sig, err := crypto.NewPGPSignatureFromArmored(c.Signature)
+			if err == nil {
+				err = f.Keys.VerifyDetached(crypto.NewPlainMessageFromString(data), sig, crypto.GetUnixTime())
+			}
+			if err != nil {
+				return "", refuse(codeBadCards, "signature does not match its card")
+			}
+		}
+
+		if c.Type&proton.CardTypeEncrypted != 0 && f.Keys == nil {
+			continue
+		}
+		card, err := vcard.NewDecoder(bytes.NewReader([]byte(data))).Decode()
+		if err != nil {
+			return "", refuse(codeBadCards, "not a vCard")
+		}
+		if card.Value(vcard.FieldVersion) != "4.0" {
+			return "", refuse(codeBadCards, "vCard version must be 4.0")
+		}
+
+		if c.Type == proton.CardTypeSigned {
+			signedCount++
+			for name, fields := range card {
+				if !signedCardField(name) {
+					return "", refuse(codeBadCards, "field "+name+" not allowed in the signed card")
+				}
+				if name == vcard.FieldEmail {
+					for _, e := range fields {
+						if e.Group == "" {
+							return "", refuse(codeBadCards, "email without its group")
+						}
+					}
+				}
+			}
+			if card.Value(vcard.FieldFormattedName) == "" || card.Value(vcard.FieldUID) == "" {
+				return "", refuse(codeMissingField, "missing FN or UID")
+			}
+			uid = card.Value(vcard.FieldUID)
+		}
+	}
+
+	switch {
+	case signedCount == 0:
+		return "", refuse(codeMissingField, "no signed card")
+	case signedCount > 1:
+		return "", refuse(codeTwoSigned, "two signed cards")
+	}
+	return uid, nil
+}
+
+// CreateContacts stores new contacts after checking them as Proton does.
+func (f *FakeContacts) CreateContacts(_ context.Context, req proton.CreateContactsReq) ([]proton.CreateContactsRes, error) {
+	out := make([]proton.CreateContactsRes, 0, len(req.Contacts))
+
+	for i, cc := range req.Contacts {
+		uid, apiErr := f.validate(cc.Cards)
+		if apiErr == nil && f.uidTaken(uid, "") {
+			apiErr = refuse(codeDuplicateUID, "a contact with this UID exists")
+		}
+		if apiErr != nil {
+			out = append(out, proton.CreateContactsRes{Index: i, Response: proton.CreateContactResp{APIError: *apiErr}})
+			continue
+		}
+
+		id := f.Add(cc.Cards)
+		c, _ := f.peek(id)
+		out = append(out, proton.CreateContactsRes{Index: i, Response: proton.CreateContactResp{
+			APIError: proton.APIError{Code: proton.SuccessCode},
+			Contact:  c,
+		}})
+	}
+
+	return out, nil
+}
+
+// UpdateContact replaces the cards of a contact after checking them.
+func (f *FakeContacts) UpdateContact(_ context.Context, id string, req proton.UpdateContactReq) (proton.Contact, error) {
+	if _, ok := f.peek(id); !ok {
+		return proton.Contact{}, core.ErrNotFound
+	}
+	if _, apiErr := f.validate(req.Cards); apiErr != nil {
+		return proton.Contact{}, apiErr
+	}
+	f.mu.Lock()
+	f.Updates++
+	f.mu.Unlock()
+	if err := f.Replace(id, req.Cards); err != nil {
+		return proton.Contact{}, err
+	}
+	c, _ := f.peek(id)
+	return c, nil
+}
+
+// peek returns a contact without counting a GetContact call.
+func (f *FakeContacts) peek(id string) (proton.Contact, bool) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	c, ok := f.contacts[id]
+	return c, ok
+}
+
+// uidTaken tells whether another contact than except has this UID in its
+// signed card.
+func (f *FakeContacts) uidTaken(uid, except string) bool {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	for id, c := range f.contacts {
+		if id == except {
+			continue
+		}
+		for _, card := range c.Cards {
+			if card.Type != proton.CardTypeSigned {
+				continue
+			}
+			parsed, err := vcard.NewDecoder(bytes.NewReader([]byte(card.Data))).Decode()
+			if err == nil && parsed.Value(vcard.FieldUID) == uid {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// Cards returns the stored cards of a contact, for tests that look at
+// what was written.
+func (f *FakeContacts) Cards(id string) proton.Cards {
+	c, _ := f.peek(id)
+	return c.Cards
 }

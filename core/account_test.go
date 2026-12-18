@@ -238,6 +238,12 @@ func (f failingAPI) GetAllContacts(context.Context) ([]proton.Contact, error) { 
 func (f failingAPI) GetContact(context.Context, string) (proton.Contact, error) {
 	return proton.Contact{}, f.err
 }
+func (f failingAPI) CreateContacts(context.Context, proton.CreateContactsReq) ([]proton.CreateContactsRes, error) {
+	return nil, f.err
+}
+func (f failingAPI) UpdateContact(context.Context, string, proton.UpdateContactReq) (proton.Contact, error) {
+	return proton.Contact{}, f.err
+}
 
 func TestProtonCodesForAMissingContact(t *testing.T) {
 	userKR := mustKeyRing(t, "user")

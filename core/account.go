@@ -19,6 +19,12 @@ type ContactsAPI interface {
 
 	// GetContact returns one contact with all its cards.
 	GetContact(ctx context.Context, contactID string) (proton.Contact, error)
+
+	// CreateContacts stores new contacts; each gets its own result.
+	CreateContacts(ctx context.Context, req proton.CreateContactsReq) ([]proton.CreateContactsRes, error)
+
+	// UpdateContact replaces the cards of a contact.
+	UpdateContact(ctx context.Context, contactID string, req proton.UpdateContactReq) (proton.Contact, error)
 }
 
 // Entry identifies one contact and its current version.

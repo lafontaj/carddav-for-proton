@@ -18,6 +18,9 @@ const DefaultListen = "127.0.0.1:1085"
 type BookConfig struct {
 	Slug string `json:"slug"`
 	Name string `json:"name"`
+	// Writable lets Thunderbird create and change contacts. Off by
+	// default; deleting stays refused either way.
+	Writable bool `json:"writable,omitempty"`
 }
 
 // Config is the settings file. The commands keep it up to date; it never
@@ -111,15 +114,28 @@ func (c *Config) Book(slug string) (BookConfig, bool) {
 	return BookConfig{}, false
 }
 
-// SetBook adds the book or renames it if it exists.
+// SetBook adds the book, or renames it if it exists, keeping whether it
+// is writable.
 func (c *Config) SetBook(b BookConfig) {
 	for i := range c.Books {
 		if c.Books[i].Slug == b.Slug {
-			c.Books[i] = b
+			c.Books[i].Name = b.Name
 			return
 		}
 	}
 	c.Books = append(c.Books, b)
+}
+
+// SetWritable turns writing on or off for a book. It reports false when
+// the book does not exist.
+func (c *Config) SetWritable(slug string, on bool) bool {
+	for i := range c.Books {
+		if c.Books[i].Slug == slug {
+			c.Books[i].Writable = on
+			return true
+		}
+	}
+	return false
 }
 
 // RemoveBook drops the book with this slug, if any.

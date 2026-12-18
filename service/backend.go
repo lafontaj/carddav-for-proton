@@ -7,7 +7,8 @@
 // book links names to Proton IDs; it is kept in a cache that can be lost
 // without harm.
 //
-// This version is read-only: every write is refused.
+// A book is read-only unless it is marked writable. In a writable book,
+// clients can create and change contacts; deleting stays refused.
 package service
 
 import (
@@ -44,6 +45,9 @@ type Book struct {
 	Name string
 	// Account reads the contacts.
 	Account *core.Account
+	// Writable lets clients change contacts. Deletions are refused even
+	// then, until their effect at Proton has been checked.
+	Writable bool
 }
 
 // ProblemFunc receives the problems found while decoding a contact. The
@@ -96,8 +100,10 @@ func (b *Backend) logf(format string, args ...any) {
 }
 
 var (
-	errNotFound = webdav.NewHTTPError(http.StatusNotFound, errors.New("not found"))
-	errReadOnly = webdav.NewHTTPError(http.StatusForbidden, errors.New("address books are read-only"))
+	errNotFound  = webdav.NewHTTPError(http.StatusNotFound, errors.New("not found"))
+	errReadOnly  = webdav.NewHTTPError(http.StatusForbidden, errors.New("this address book is read-only"))
+	errNoDelete  = webdav.NewHTTPError(http.StatusForbidden, errors.New("deleting contacts is not supported yet"))
+	errCondition = webdav.NewHTTPError(http.StatusPreconditionFailed, errors.New("the contact changed; read it again"))
 )
 
 // httpError maps a core error to an HTTP status.
@@ -150,7 +156,7 @@ func (b *Backend) addressBook(bs *bookState) carddav.AddressBook {
 	return carddav.AddressBook{
 		Path:     bookPath(bs.Slug),
 		Name:     bs.Name,
-		ReadOnly: true,
+		ReadOnly: !bs.Writable,
 		SupportedAddressData: []carddav.AddressDataType{
 			{ContentType: vcard.MIMEType, Version: "4.0"},
 		},
@@ -320,10 +326,101 @@ func (b *Backend) QueryAddressObjects(ctx context.Context, p string, query *card
 	return carddav.Filter(query, aos)
 }
 
-func (b *Backend) PutAddressObject(context.Context, string, vcard.Card, *carddav.PutAddressObjectOptions) (*carddav.AddressObject, error) {
-	return nil, errReadOnly
+// writeHTTPError maps a core error from a write to an HTTP status.
+func writeHTTPError(err error) error {
+	var coreErr *core.Error
+	if errors.As(err, &coreErr) {
+		switch coreErr.Code {
+		case core.CodeConflict:
+			return webdav.NewHTTPError(http.StatusPreconditionFailed, err)
+		case core.CodeRefused:
+			return webdav.NewHTTPError(http.StatusUnprocessableEntity, err)
+		case core.CodeUnsafe:
+			return webdav.NewHTTPError(http.StatusConflict, err)
+		}
+	}
+	return httpError(err)
 }
 
-func (b *Backend) DeleteAddressObject(context.Context, string) error {
-	return errReadOnly
+// PutAddressObject creates or changes a contact in a writable book.
+//
+// A contact the client read before is changed only if it is still the
+// version the client read (If-Match); otherwise the client gets 412 and
+// reads it again. Writes to one book are done one at a time.
+func (b *Backend) PutAddressObject(ctx context.Context, p string, card vcard.Card, opts *carddav.PutAddressObjectOptions) (*carddav.AddressObject, error) {
+	bs, name, ok := b.objectAt(p)
+	if !ok {
+		return nil, errNotFound
+	}
+	if !bs.Writable {
+		return nil, errReadOnly
+	}
+	if opts == nil {
+		opts = &carddav.PutAddressObjectOptions{}
+	}
+
+	bs.mu.Lock()
+	defer bs.mu.Unlock()
+
+	if err := b.refresh(ctx, bs); err != nil {
+		return nil, httpError(err)
+	}
+
+	var (
+		entry core.Entry
+		err   error
+	)
+	id, exists := bs.byName[name]
+	if exists {
+		if opts.IfNoneMatch.IsSet() {
+			return nil, errCondition
+		}
+		expected := ""
+		if opts.IfMatch.IsSet() && !opts.IfMatch.IsWildcard() {
+			if expected, err = opts.IfMatch.ETag(); err != nil {
+				return nil, webdav.NewHTTPError(http.StatusBadRequest, err)
+			}
+		}
+		entry, err = bs.Account.Update(ctx, id, expected, card)
+		if err == nil {
+			b.logf("book %s: contact %s changed", bs.Slug, id)
+		}
+	} else {
+		if opts.IfMatch.IsSet() {
+			return nil, errCondition
+		}
+		entry, err = bs.Account.Create(ctx, card)
+		if err == nil {
+			b.logf("book %s: contact %s created", bs.Slug, entry.ID)
+		}
+	}
+	if err != nil {
+		b.logf("book %s: change refused: %v", bs.Slug, err)
+		return nil, writeHTTPError(err)
+	}
+
+	// Learn the new version tag and, for a new contact, its file name.
+	if err := b.refresh(ctx, bs); err != nil {
+		b.logf("book %s: index not refreshed after a change: %v", bs.Slug, err)
+	}
+	if n := bs.nameOf[entry.ID]; n != "" {
+		name = n
+	}
+	etag := entry.ETag
+	if e, ok := bs.byID[entry.ID]; ok {
+		etag = e.ETag
+	}
+
+	return &carddav.AddressObject{Path: objectPath(bs.Slug, name), ETag: etag}, nil
+}
+
+func (b *Backend) DeleteAddressObject(_ context.Context, p string) error {
+	bs, _, ok := b.objectAt(p)
+	if !ok {
+		return errNotFound
+	}
+	if !bs.Writable {
+		return errReadOnly
+	}
+	return errNoDelete
 }
