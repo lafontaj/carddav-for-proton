@@ -219,14 +219,49 @@ func TestETagChangesWhenContactChanges(t *testing.T) {
 	}
 }
 
-func TestGetReportsUnknownContactAsAPIError(t *testing.T) {
+func TestGetReportsUnknownContactAsNotFound(t *testing.T) {
 	userKR := mustKeyRing(t, "user")
 	acc := core.NewAccount(coretest.NewFakeContacts(), &core.Keys{User: userKR, Decrypt: userKR})
 
 	_, err := acc.Get(context.Background(), "missing")
 
 	var coreErr *core.Error
-	if !errors.As(err, &coreErr) || coreErr.Code != core.CodeAPI {
-		t.Fatalf("err = %v, want a core.Error with CodeAPI", err)
+	if !errors.As(err, &coreErr) || coreErr.Code != core.CodeNotFound {
+		t.Fatalf("err = %v, want a core.Error with CodeNotFound", err)
+	}
+}
+
+// failingAPI answers every call with the same error.
+type failingAPI struct{ err error }
+
+func (f failingAPI) GetAllContacts(context.Context) ([]proton.Contact, error) { return nil, f.err }
+func (f failingAPI) GetContact(context.Context, string) (proton.Contact, error) {
+	return proton.Contact{}, f.err
+}
+
+func TestProtonCodesForAMissingContact(t *testing.T) {
+	userKR := mustKeyRing(t, "user")
+	keys := &core.Keys{User: userKR, Decrypt: userKR}
+
+	cases := []struct {
+		name string
+		err  error
+		want core.Code
+	}{
+		{"web client name", &proton.APIError{Status: 422, Code: 2061}, core.CodeNotFound},
+		{"observed on the server", &proton.APIError{Status: 422, Code: 2501}, core.CodeNotFound},
+		{"any other refusal", &proton.APIError{Status: 422, Code: 2001}, core.CodeAPI},
+		{"network failure", errors.New("connection refused"), core.CodeAPI},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			_, err := core.NewAccount(failingAPI{tc.err}, keys).Stat(context.Background(), "id")
+
+			var coreErr *core.Error
+			if !errors.As(err, &coreErr) || coreErr.Code != tc.want {
+				t.Fatalf("err = %v, want code %s", err, tc.want)
+			}
+		})
 	}
 }

@@ -54,7 +54,7 @@ func ETag(m proton.ContactMetadata) string {
 func (a *Account) List(ctx context.Context) ([]Entry, error) {
 	contacts, err := a.api.GetAllContacts(ctx)
 	if err != nil {
-		return nil, &Error{Code: CodeAPI, Err: err}
+		return nil, apiError(err)
 	}
 
 	entries := make([]Entry, 0, len(contacts))
@@ -65,11 +65,21 @@ func (a *Account) List(ctx context.Context) ([]Entry, error) {
 	return entries, nil
 }
 
+// Stat returns the version tag of one contact without decrypting it.
+func (a *Account) Stat(ctx context.Context, contactID string) (Entry, error) {
+	c, err := a.api.GetContact(ctx, contactID)
+	if err != nil {
+		return Entry{}, apiError(err)
+	}
+
+	return Entry{ID: c.ID, ETag: ETag(c.ContactMetadata)}, nil
+}
+
 // Get fetches one contact and decodes its cards.
 func (a *Account) Get(ctx context.Context, contactID string) (*Fetched, error) {
 	c, err := a.api.GetContact(ctx, contactID)
 	if err != nil {
-		return nil, &Error{Code: CodeAPI, Err: err}
+		return nil, apiError(err)
 	}
 
 	card, problems := DecodeCards(c.Cards, a.keys)

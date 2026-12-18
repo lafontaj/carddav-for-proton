@@ -11,10 +11,9 @@ import (
 	"github.com/ProtonMail/go-proton-api"
 	"github.com/ProtonMail/gopenpgp/v2/crypto"
 	"github.com/emersion/go-vcard"
-)
 
-// ErrNotFound is returned for an unknown contact ID.
-var ErrNotFound = fmt.Errorf("contact not found")
+	"github.com/lafontaj/carddav-for-proton/core"
+)
 
 // FakeContacts mimics the contacts endpoints of the real Proton server:
 // one contact holds several cards, every change moves ModifyTime, and a
@@ -73,7 +72,7 @@ func (f *FakeContacts) Replace(id string, cards proton.Cards) error {
 
 	c, ok := f.contacts[id]
 	if !ok {
-		return ErrNotFound
+		return core.ErrNotFound
 	}
 
 	c.Cards = cards
@@ -106,7 +105,7 @@ func (f *FakeContacts) GetContact(_ context.Context, id string) (proton.Contact,
 
 	c, ok := f.contacts[id]
 	if !ok {
-		return proton.Contact{}, ErrNotFound
+		return proton.Contact{}, core.ErrNotFound
 	}
 
 	return c, nil
