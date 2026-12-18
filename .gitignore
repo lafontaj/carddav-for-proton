@@ -1,0 +1,14 @@
+# Private working notes (French, personal context) — never published
+notes/
+
+# Build output
+/bin/
+/dist/
+
+# Editor and OS clutter
+*.swp
+*~
+.essai-ecriture
+
+# Go caches kept inside the project (GOMODCACHE, GOCACHE)
+/.outils/

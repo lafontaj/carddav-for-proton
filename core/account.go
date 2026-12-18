@@ -1,0 +1,82 @@
+package core
+
+import (
+	"context"
+	"fmt"
+
+	"github.com/ProtonMail/go-proton-api"
+	"github.com/emersion/go-vcard"
+)
+
+// ContactsAPI is the part of the Proton API the core relies on.
+// *proton.Client satisfies it; tests use a fake that mimics the real
+// server.
+type ContactsAPI interface {
+	// GetAllContacts returns metadata only: the real server leaves the
+	// cards empty in a listing.
+	GetAllContacts(ctx context.Context) ([]proton.Contact, error)
+
+	// GetContact returns one contact with all its cards.
+	GetContact(ctx context.Context, contactID string) (proton.Contact, error)
+}
+
+// Entry identifies one contact and its current version.
+type Entry struct {
+	ID   string
+	ETag string
+}
+
+// Fetched is a decoded contact.
+type Fetched struct {
+	Entry
+	Card     vcard.Card
+	Problems []Problem
+}
+
+// Account gives read access to the contacts of one Proton account.
+type Account struct {
+	api  ContactsAPI
+	keys *Keys
+}
+
+// NewAccount binds an API client to the unlocked keys of its account.
+func NewAccount(api ContactsAPI, keys *Keys) *Account {
+	return &Account{api: api, keys: keys}
+}
+
+// ETag derives a version tag from the metadata Proton returns in a
+// listing, so that comparing versions never requires decrypting a card.
+func ETag(m proton.ContactMetadata) string {
+	return fmt.Sprintf("%d-%d", m.ModifyTime, m.Size)
+}
+
+// List returns every contact with its version tag.
+func (a *Account) List(ctx context.Context) ([]Entry, error) {
+	contacts, err := a.api.GetAllContacts(ctx)
+	if err != nil {
+		return nil, &Error{Code: CodeAPI, Err: err}
+	}
+
+	entries := make([]Entry, 0, len(contacts))
+	for _, c := range contacts {
+		entries = append(entries, Entry{ID: c.ID, ETag: ETag(c.ContactMetadata)})
+	}
+
+	return entries, nil
+}
+
+// Get fetches one contact and decodes its cards.
+func (a *Account) Get(ctx context.Context, contactID string) (*Fetched, error) {
+	c, err := a.api.GetContact(ctx, contactID)
+	if err != nil {
+		return nil, &Error{Code: CodeAPI, Err: err}
+	}
+
+	card, problems := DecodeCards(c.Cards, a.keys)
+
+	return &Fetched{
+		Entry:    Entry{ID: c.ID, ETag: ETag(c.ContactMetadata)},
+		Card:     card,
+		Problems: problems,
+	}, nil
+}
