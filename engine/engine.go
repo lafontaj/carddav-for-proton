@@ -61,6 +61,10 @@ type Engine struct {
 	// resume replaces the opening of a session at Proton, in tests.
 	resume resumeFunc
 
+	// password is what the running service checks.
+	pwMu     sync.Mutex
+	password string
+
 	// live is the running service, if this process runs one.
 	liveMu sync.Mutex
 	live   *reloader
@@ -139,10 +143,19 @@ func (e *Engine) SetTrashKeepDays(days int) error {
 	if days < 0 {
 		return errors.New(i18n.T("%q is not a number of days", fmt.Sprint(days)))
 	}
-	return e.update(func(cfg *Config) error {
+	err := e.update(func(cfg *Config) error {
 		cfg.SetTrashKeepDays(days)
 		return nil
 	})
+	if err != nil {
+		return err
+	}
+	if days == 0 {
+		e.logf("%s", i18n.T("trash: copies are now kept until removed by hand"))
+	} else {
+		e.logf("%s", i18n.N("trash: copies are now removed after %d day", "trash: copies are now removed after %d days", days, days))
+	}
+	return nil
 }
 
 // requireBook checks that the settings name this book.
@@ -161,6 +174,34 @@ func (e *Engine) requireBook(slug string) error {
 // first time.
 func (e *Engine) LocalPassword() (string, error) {
 	return e.Secrets.LocalPassword()
+}
+
+// ChangeLocalPassword replaces the password Thunderbird uses. The running
+// service checks the new one at once; every book must be given it in
+// Thunderbird.
+func (e *Engine) ChangeLocalPassword() error {
+	pw, err := e.Secrets.ChangeLocalPassword()
+	if err != nil {
+		return err
+	}
+	e.pwMu.Lock()
+	e.password = pw
+	e.pwMu.Unlock()
+	e.logf("%s", i18n.T("the local password was changed; give the new one to each book in Thunderbird"))
+
+	// Rewriting the settings tells a service running in another
+	// process to read the new password.
+	return e.update(func(*Config) error { return nil })
+}
+
+// currentPassword is the password the running service checks. It is
+// read from the keyring when the service starts and replaced by
+// ChangeLocalPassword; a change made by another program is read again
+// when the settings change.
+func (e *Engine) currentPassword() string {
+	e.pwMu.Lock()
+	defer e.pwMu.Unlock()
+	return e.password
 }
 
 func (e *Engine) newManager() *proton.Manager {

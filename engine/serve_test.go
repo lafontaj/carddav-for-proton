@@ -245,3 +245,42 @@ func TestNoStatesWithoutAService(t *testing.T) {
 		t.Fatal("states reported without a running service")
 	}
 }
+
+func TestChangeLocalPassword(t *testing.T) {
+	l := startLive(t, BookConfig{Slug: "home"})
+	l.waitFor(t, "book home: session resumed")
+	before := l.e.currentPassword()
+	if before == "" {
+		t.Fatal("no password in force")
+	}
+	if err := l.e.ChangeLocalPassword(); err != nil {
+		t.Fatal(err)
+	}
+	after := l.e.currentPassword()
+	stored, _ := l.e.LocalPassword()
+	if after == before || after != stored {
+		t.Fatalf("in force %q, stored %q, before %q", after, stored, before)
+	}
+	l.waitFor(t, "the local password was changed")
+}
+
+// A password changed by another program, such as the command line, is
+// read again by the running service.
+func TestPasswordChangedByAnotherProgram(t *testing.T) {
+	l := startLive(t, BookConfig{Slug: "home"})
+	l.waitFor(t, "book home: session resumed")
+	before := l.e.currentPassword()
+
+	other := &Engine{ConfigPath: l.e.ConfigPath, Secrets: l.e.Secrets}
+	if err := other.ChangeLocalPassword(); err != nil {
+		t.Fatal(err)
+	}
+	deadline := time.Now().Add(5 * time.Second)
+	for time.Now().Before(deadline) {
+		if p := l.e.currentPassword(); p != before {
+			return
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	t.Fatal("the running service kept the old password")
+}

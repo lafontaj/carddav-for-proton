@@ -103,6 +103,12 @@ func (c *Client) Thunderbird(ctx context.Context) (*Thunderbird, error) {
 	return &t, c.do(ctx, http.MethodGet, "/v1/thunderbird", nil, &t)
 }
 
+// ChangePassword replaces the password Thunderbird uses; read the new
+// one with Thunderbird.
+func (c *Client) ChangePassword(ctx context.Context) error {
+	return c.do(ctx, http.MethodPost, "/v1/password", nil, nil)
+}
+
 // Log returns the service's notes numbered above after.
 func (c *Client) Log(ctx context.Context, after int64) ([]LogLine, error) {
 	var p LogPage

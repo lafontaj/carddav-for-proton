@@ -62,6 +62,9 @@ func (e *Engine) Serve(ctx context.Context) error {
 	if err != nil {
 		return wrap(err, "local password")
 	}
+	e.pwMu.Lock()
+	e.password = password
+	e.pwMu.Unlock()
 
 	m := e.newManager()
 	defer m.Close()
@@ -97,7 +100,7 @@ func (e *Engine) Serve(ctx context.Context) error {
 		return err
 	}
 	srv := &http.Server{
-		Handler:           service.Handler(backend, LocalUser, password, e.logf),
+		Handler:           service.HandlerWithPassword(backend, LocalUser, e.currentPassword, e.logf),
 		ReadHeaderTimeout: 10 * time.Second,
 	}
 	errc := make(chan error, 1)
@@ -169,6 +172,11 @@ func (e *Engine) Serve(ctx context.Context) error {
 			}
 		}
 		seen = fileStamp(e.ConfigPath)
+		if pw, err := e.Secrets.LocalPassword(); err == nil {
+			e.pwMu.Lock()
+			e.password = pw
+			e.pwMu.Unlock()
+		}
 		cfg, err := e.Config()
 		if err != nil {
 			e.logf("%s", i18n.T("settings unreadable, books left as they are: %v", err))

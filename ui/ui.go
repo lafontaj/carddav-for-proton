@@ -65,6 +65,9 @@ type window struct {
 	logTxt     *widget.Label
 	logScroll  *container.Scroll
 
+	trash *trashTab
+	tb    *thunderbirdTab
+
 	mu       sync.Mutex
 	lastKey  string
 	lastSeq  int64
@@ -105,15 +108,39 @@ func (w *window) build() {
 	w.serviceTxt.Wrapping = fyne.TextWrapWord
 	w.logTxt = widget.NewLabel("")
 	w.logTxt.TextStyle = fyne.TextStyle{Monospace: true}
+	w.logTxt.Selectable = true
 	w.logScroll = container.NewScroll(w.logTxt)
+	copyLog := widget.NewButton(i18n.T("Copy the journal"), func() {
+		w.mu.Lock()
+		text := strings.Join(w.logLines, "\n")
+		w.mu.Unlock()
+		w.app.Clipboard().SetContent(text)
+		w.inform(i18n.T("Copied"), i18n.T("The lines of the journal are in the clipboard."))
+	})
 	stateTab := container.NewBorder(
-		container.NewVBox(w.serviceTxt, widget.NewSeparator(), widget.NewLabel(i18n.T("Latest lines of the service's journal:"))),
+		container.NewVBox(w.serviceTxt, widget.NewSeparator(),
+			container.NewBorder(nil, nil, nil, copyLog, widget.NewLabel(i18n.T("Latest lines of the service's journal:")))),
 		nil, nil, nil, w.logScroll)
+
+	w.trash = newTrashTab(w)
+	w.tb = newThunderbirdTab(w)
+	trashItem := container.NewTabItem(i18n.T("Trash"), w.trash.content())
+	tbItem := container.NewTabItem(i18n.T("Thunderbird"), w.tb.content())
 
 	tabs := container.NewAppTabs(
 		container.NewTabItem(i18n.T("Books"), booksTab),
+		trashItem,
+		tbItem,
 		container.NewTabItem(i18n.T("State"), stateTab),
 	)
+	tabs.OnSelected = func(item *container.TabItem) {
+		switch item {
+		case trashItem:
+			w.trash.reload()
+		case tbItem:
+			w.tb.reload()
+		}
+	}
 	w.win.SetContent(container.NewBorder(w.bannerBox, nil, nil, nil, tabs))
 	w.showNotRunning(false)
 }
@@ -190,6 +217,7 @@ func (w *window) showStatus(st *control.Status) {
 	w.showNotRunning(false)
 	w.addButton.Enable()
 	w.serviceTxt.SetText(i18n.T("The service is running (%s).\nThunderbird reaches it at http://%s/.", st.Version, st.Listen))
+	w.trash.setBooks(st.Books, st.TrashDays)
 
 	// Rebuild the rows only when something shown changed, so that a
 	// click is never lost under a refresh.

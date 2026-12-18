@@ -299,3 +299,19 @@ func TestUnknownFieldsAreRefused(t *testing.T) {
 		t.Fatalf("got %v", err)
 	}
 }
+
+func TestChangePasswordThroughTheChannel(t *testing.T) {
+	f := newFixture(t, engine.BookConfig{Slug: "home"})
+	ctx := context.Background()
+	before, err := f.client.Thunderbird(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := f.client.ChangePassword(ctx); err != nil {
+		t.Fatal(err)
+	}
+	after, _ := f.client.Thunderbird(ctx)
+	if after.Password == before.Password || after.Password == "" {
+		t.Fatal("password not changed")
+	}
+}

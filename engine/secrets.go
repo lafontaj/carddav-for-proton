@@ -127,11 +127,24 @@ func (s *Secrets) LocalPassword() (string, error) {
 		return "", err
 	}
 
+	return s.newLocalPassword()
+}
+
+// ChangeLocalPassword replaces the password Thunderbird uses and returns
+// the new one.
+func (s *Secrets) ChangeLocalPassword() (string, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.newLocalPassword()
+}
+
+// newLocalPassword draws and stores a password; the caller holds s.mu.
+func (s *Secrets) newLocalPassword() (string, error) {
 	buf := make([]byte, 18)
 	if _, err := rand.Read(buf); err != nil {
 		return "", err
 	}
-	v = base64.RawURLEncoding.EncodeToString(buf)
+	v := base64.RawURLEncoding.EncodeToString(buf)
 	if err := s.Store.Set(localPasswordKey, v); err != nil {
 		return "", err
 	}

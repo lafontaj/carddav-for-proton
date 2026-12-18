@@ -20,11 +20,17 @@ type LogFunc func(format string, args ...any)
 // machine; the local password keeps one session out of another's books.
 // When logf is not nil, every request is logged.
 func Handler(b *Backend, username, password string, logf LogFunc) http.Handler {
+	return HandlerWithPassword(b, username, func() string { return password }, logf)
+}
+
+// HandlerWithPassword is Handler with a password read at each request,
+// so that a new password takes effect without restarting the service.
+func HandlerWithPassword(b *Backend, username string, password func() string, logf LogFunc) http.Handler {
 	dav := &carddav.Handler{Backend: b}
 	wantUser := sha256.Sum256([]byte(username))
-	wantPass := sha256.Sum256([]byte(password))
 
 	auth := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		wantPass := sha256.Sum256([]byte(password()))
 		user, pass, ok := r.BasicAuth()
 		gotUser := sha256.Sum256([]byte(user))
 		gotPass := sha256.Sum256([]byte(pass))

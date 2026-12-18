@@ -10,6 +10,7 @@
 //	carddav-for-proton info
 //	carddav-for-proton write <book> on|off
 //	carddav-for-proton trash list|remove|empty|keep ...
+//	carddav-for-proton password change
 //	carddav-for-proton logout <book>
 //
 // Without arguments, it opens the window, which drives the running
@@ -60,6 +61,7 @@ func usage() {
   carddav-for-proton trash remove <book> <n>...       remove the copies numbered n
   carddav-for-proton trash empty <book> [days]        remove every copy, or those older than days
   carddav-for-proton trash keep <days>                remove copies after days (0: never)
+  carddav-for-proton password change                  replace the password Thunderbird uses
   carddav-for-proton logout <book>                    sign out and forget the book
 `))
 	os.Exit(2)
@@ -101,7 +103,7 @@ func main() {
 		if len(args) != 0 {
 			usage()
 		}
-		err = cmdInfo(e)
+		err = cmdInfo(e, true)
 	case "write":
 		if len(args) != 2 || (args[1] != "on" && args[1] != "off") {
 			usage()
@@ -109,6 +111,11 @@ func main() {
 		err = cmdWrite(e, args[0], args[1] == "on")
 	case "trash":
 		err = cmdTrash(e, args)
+	case "password":
+		if len(args) != 1 || args[0] != "change" {
+			usage()
+		}
+		err = cmdPasswordChange(e)
 	case "logout":
 		if len(args) != 1 {
 			usage()
@@ -156,11 +163,11 @@ func cmdLogin(e *engine.Engine, slug, name string) error {
 	}
 	fmt.Println(i18n.T("Book %q (%s) added.", res.Slug, res.Name))
 	fmt.Println()
-	return cmdInfo(e)
+	return cmdInfo(e, false)
 }
 
-// cmdInfo prints what Thunderbird needs.
-func cmdInfo(e *engine.Engine) error {
+// cmdInfo prints what Thunderbird needs; the password only when asked.
+func cmdInfo(e *engine.Engine, showPassword bool) error {
 	cfg, err := e.Config()
 	if err != nil {
 		return err
@@ -178,7 +185,11 @@ func cmdInfo(e *engine.Engine) error {
 	fmt.Println(i18n.T("Thunderbird settings (New Address Book > Add CardDAV Address Book):"))
 	fmt.Println(i18n.T("  User name: %s", engine.LocalUser))
 	fmt.Println(i18n.T("  Location:  http://%s/", cfg.Listen))
-	fmt.Println(i18n.T("  Password:  %s", password))
+	if showPassword {
+		fmt.Println(i18n.T("  Password:  %s", password))
+	} else {
+		fmt.Println(i18n.T("  Password:  shown by: carddav-for-proton info"))
+	}
 	fmt.Println(i18n.T("Books:"))
 	for _, b := range cfg.Books {
 		state := i18n.T("read-only")
@@ -188,6 +199,20 @@ func cmdInfo(e *engine.Engine) error {
 		fmt.Printf("  %-12s %-24s %-10s %s\n", b.Slug, b.Name, state, b.Account)
 	}
 	fmt.Println(i18n.T("Settings file: %s", e.ConfigPath))
+	return nil
+}
+
+// cmdPasswordChange replaces the password Thunderbird uses.
+func cmdPasswordChange(e *engine.Engine) error {
+	if err := e.ChangeLocalPassword(); err != nil {
+		return err
+	}
+	fmt.Println(i18n.T("The password is changed. A running service checks the new one within a few seconds."))
+	listen := engine.DefaultListen
+	if cfg, err := e.Config(); err == nil {
+		listen = cfg.Listen
+	}
+	fmt.Println(i18n.T("Thunderbird does not ask for it: in Thunderbird's Settings, Privacy & Security, Saved Passwords, replace the password of the entry http://%s (carddav-for-proton), user name carddav. See the new one with: carddav-for-proton info", listen))
 	return nil
 }
 

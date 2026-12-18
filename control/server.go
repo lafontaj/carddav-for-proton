@@ -66,6 +66,7 @@ func (s *Server) Handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /v1/status", s.status)
 	mux.HandleFunc("GET /v1/thunderbird", s.thunderbird)
+	mux.HandleFunc("POST /v1/password", s.changePassword)
 	mux.HandleFunc("GET /v1/log", s.logLines)
 	mux.HandleFunc("POST /v1/books/{slug}/writable", s.writable)
 	mux.HandleFunc("POST /v1/books/{slug}/logout", s.logout)
@@ -148,6 +149,14 @@ func (s *Server) thunderbird(w http.ResponseWriter, _ *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, Thunderbird{User: engine.LocalUser, Location: "http://" + cfg.Listen + "/", Password: password})
+}
+
+func (s *Server) changePassword(w http.ResponseWriter, _ *http.Request) {
+	if err := s.engine.ChangeLocalPassword(); err != nil {
+		writeError(w, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
 }
 
 func (s *Server) logLines(w http.ResponseWriter, r *http.Request) {
