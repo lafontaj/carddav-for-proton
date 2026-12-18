@@ -5,6 +5,8 @@ import (
 	"regexp"
 	"sort"
 	"sync"
+	"sync/atomic"
+	"time"
 
 	"github.com/emersion/go-vcard"
 
@@ -52,6 +54,9 @@ type bookState struct {
 
 	cardMu sync.Mutex
 	cards  map[string]cachedCard
+
+	// fetches counts the contacts read from Proton, for the log.
+	fetches atomic.Int64
 }
 
 func newBookState(b *Book) *bookState {
@@ -91,10 +96,12 @@ func (b *Backend) refresh(ctx context.Context, bs *bookState) error {
 		}
 	}
 
-	identities := make([]core.Identity, len(todo))
+	// Each changed contact is fetched once: its card gives the UID and
+	// stays in memory, so that it is not fetched again to be served.
+	fetched := make([]*core.Fetched, len(todo))
 	errs := make([]error, len(todo))
 	b.parallel(len(todo), func(i int) {
-		identities[i], errs[i] = bs.Account.Identify(ctx, todo[i])
+		fetched[i], errs[i] = b.card(ctx, bs, todo[i], "")
 	})
 
 	changed := len(todo) > 0 || len(entries) != len(bs.byID)
@@ -102,10 +109,10 @@ func (b *Backend) refresh(ctx context.Context, bs *bookState) error {
 	for _, e := range entries {
 		fresh[e.ID] = bs.byID[e.ID]
 	}
-	for i, id := range identities {
+	for i, got := range fetched {
 		switch {
 		case errs[i] == nil:
-			fresh[id.ID] = IndexEntry{ETag: id.ETag, UID: id.UID}
+			fresh[got.ID] = IndexEntry{ETag: got.ETag, UID: got.Card.Value(vcard.FieldUID)}
 		case core.IsNotFound(errs[i]):
 			// Deleted between the listing and the fetch.
 			delete(fresh, todo[i])
@@ -170,6 +177,7 @@ func (b *Backend) card(ctx context.Context, bs *bookState, id, etag string) (*co
 		return &core.Fetched{Entry: core.Entry{ID: id, ETag: etag}, Card: c.card}, nil
 	}
 
+	bs.fetches.Add(1)
 	got, err := bs.Account.Get(ctx, id)
 	if err != nil {
 		return nil, err
@@ -211,6 +219,8 @@ func (b *Backend) prefetch(ctx context.Context, bs *bookState) {
 func (b *Backend) Warm(ctx context.Context) {
 	for _, slug := range b.order {
 		bs := b.books[slug]
+		start := time.Now()
+		before := bs.fetches.Load()
 
 		bs.mu.Lock()
 		err := b.refresh(ctx, bs)
@@ -221,8 +231,14 @@ func (b *Backend) Warm(ctx context.Context) {
 			b.logf("book %s: index not built: %v", slug, err)
 			continue
 		}
+		indexed := time.Since(start).Round(100 * time.Millisecond)
+		indexFetches := bs.fetches.Load() - before
+
 		b.prefetch(ctx, bs)
-		b.logf("book %s: %d contacts ready", slug, n)
+		total := time.Since(start).Round(100 * time.Millisecond)
+
+		b.logf("book %s: %d contacts ready in %s (index %s, %d read from Proton in all, %d for the index)",
+			slug, n, total, indexed, bs.fetches.Load()-before, indexFetches)
 	}
 }
 

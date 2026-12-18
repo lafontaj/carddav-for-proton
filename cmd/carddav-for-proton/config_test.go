@@ -4,6 +4,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/lafontaj/carddav-for-proton/service"
@@ -180,16 +181,17 @@ func TestIndexStoreRoundTrip(t *testing.T) {
 }
 
 func TestBackendNotesAreWorded(t *testing.T) {
-	if got := translateBackendNote("book %s: %d contacts ready", "home", 1); got != "book home: 1 contact ready" {
+	const ready = "book %s: %d contacts ready in %s (index %s, %d read from Proton in all, %d for the index)"
+	if got := translateBackendNote(ready, "home", 1, "1s", "0.5s", int64(1), int64(1)); !strings.HasPrefix(got, "book home: 1 contact ready in 1s") {
 		t.Errorf("singular: %q", got)
 	}
-	if got := translateBackendNote("book %s: %d contacts ready", "home", 204); got != "book home: 204 contacts ready" {
+	if got := translateBackendNote(ready, "home", 204, "9s", "4s", int64(204), int64(204)); !strings.HasPrefix(got, "book home: 204 contacts ready in 9s") {
 		t.Errorf("plural: %q", got)
 	}
 	// A note with a missing argument must still be printed, not crash.
 	// The format goes through a variable so that go vet lets the test
 	// make this mistake on purpose.
-	format := "book %s: %d contacts ready"
+	format := ready
 	if got := translateBackendNote(format, "home"); got == "" {
 		t.Error("malformed note lost")
 	}

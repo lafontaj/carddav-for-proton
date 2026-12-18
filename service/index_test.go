@@ -283,3 +283,16 @@ func TestContactDeletedElsewhereDisappears(t *testing.T) {
 		t.Error("deleted contact still served")
 	}
 }
+
+func TestWarmFetchesEachContactOnce(t *testing.T) {
+	b := newBench(t)
+	for _, n := range []string{"a", "b", "c", "d", "e"} {
+		b.add(t, n, n+"@example.com")
+	}
+
+	b.backend(t, nil).Warm(context.Background())
+
+	if n := b.fake.Calls(); n != 5 {
+		t.Errorf("warming fetched %d contacts, want 5 (one each)", n)
+	}
+}

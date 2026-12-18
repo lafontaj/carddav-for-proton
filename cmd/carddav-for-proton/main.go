@@ -376,10 +376,11 @@ func cmdServe(configPath string, secrets *Secrets) error {
 // not listed here is printed as is.
 func translateBackendNote(format string, args ...any) string {
 	switch format {
-	case "book %s: %d contacts ready":
-		if len(args) == 2 {
+	case "book %s: %d contacts ready in %s (index %s, %d read from Proton in all, %d for the index)":
+		if len(args) == 6 {
 			if n, ok := args[1].(int); ok {
-				return i18n.N("book %s: %d contact ready", "book %s: %d contacts ready", n, args...)
+				return i18n.N("book %s: %d contact ready in %s (index %s, %d read from Proton in all, %d for the index)",
+					"book %s: %d contacts ready in %s (index %s, %d read from Proton in all, %d for the index)", n, args...)
 			}
 		}
 	case "book %s: index not built: %v":
