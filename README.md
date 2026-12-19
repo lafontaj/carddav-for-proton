@@ -104,7 +104,8 @@ Proton books.
   is older), and the libraries of the graphical toolkit:
 
 ```
-sudo apt install gcc pkg-config libgl1-mesa-dev xorg-dev libxkbcommon-dev
+sudo apt install gcc pkg-config libgl1-mesa-dev xorg-dev libxkbcommon-dev \
+  libwayland-dev wayland-protocols
 ```
 
 ### Downloading

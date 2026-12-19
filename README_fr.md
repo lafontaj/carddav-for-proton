@@ -112,7 +112,8 @@ peuvent venir des carnets Proton.
   graphique :
 
 ```
-sudo apt install gcc pkg-config libgl1-mesa-dev xorg-dev libxkbcommon-dev
+sudo apt install gcc pkg-config libgl1-mesa-dev xorg-dev libxkbcommon-dev \
+  libwayland-dev wayland-protocols
 ```
 
 ### Téléchargement

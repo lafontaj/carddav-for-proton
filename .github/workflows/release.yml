@@ -41,7 +41,8 @@ jobs:
       - name: Libraries of the graphical toolkit
         run: |
           sudo apt-get update
-          sudo apt-get install -y gcc pkg-config libgl1-mesa-dev xorg-dev libxkbcommon-dev
+          sudo apt-get install -y gcc pkg-config libgl1-mesa-dev xorg-dev libxkbcommon-dev \
+            libwayland-dev wayland-protocols
 
       - uses: actions/setup-go@v5
         with:
