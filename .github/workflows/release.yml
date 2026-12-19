@@ -1,0 +1,72 @@
+name: Release
+
+# Builds the program and publishes it on the release of the tag, with its
+# SHA-256 and the licence. Started by pushing a tag v<version>; the version
+# must be the one written in version/version.go, and every test must pass:
+# otherwise nothing is published.
+#
+# The build runs on Ubuntu 22.04 so that the program also runs on the
+# distributions of that generation (Linux Mint 21, Ubuntu 22.04) and on
+# every later one.
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+env:
+  GO_VERSION: "1.27.5"
+  ASSET: carddav-for-proton-linux-x64
+
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: The tag names the version of the code
+        id: version
+        run: |
+          version="$(sed -n 's/^const Number = "\(.*\)"$/\1/p' version/version.go)"
+          test -n "$version" || { echo "::error::no version found in version/version.go"; exit 1; }
+          test "$GITHUB_REF_NAME" = "v$version" || {
+            echo "::error::tag $GITHUB_REF_NAME, but the code is version $version"
+            exit 1
+          }
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - name: Libraries of the graphical toolkit
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y gcc pkg-config libgl1-mesa-dev xorg-dev libxkbcommon-dev
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version: ${{ env.GO_VERSION }}
+
+      - name: Tests
+        run: |
+          go vet ./...
+          go test ./...
+
+      - name: Build
+        run: |
+          mkdir dist
+          go build -trimpath -o "dist/$ASSET" ./cmd/carddav-for-proton
+          "dist/$ASSET" version
+
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          (cd dist && sha256sum "$ASSET" > "$ASSET.sha256")
+          cp LICENSE dist/LICENSE
+          version="${{ steps.version.outputs.version }}"
+          pre=""
+          case "$version" in 0.*|*-*) pre="--prerelease" ;; esac
+          gh release create "$GITHUB_REF_NAME" dist/* $pre \
+            --title "carddav-for-proton $version" \
+            --notes "carddav-for-proton $version for Linux (x86-64), built by this workflow from the sources of this tag. Download it, check it with \`sha256sum -c $ASSET.sha256\`, make it executable and run it, then click *Install this version* in its Settings tab; see the README. This is a third-party program, not made or supported by Proton."
