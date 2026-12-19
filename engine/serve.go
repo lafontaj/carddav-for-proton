@@ -201,6 +201,9 @@ func (e *Engine) Serve(ctx context.Context) error {
 	}
 }
 
+// resumeTimeout is how long opening the session of a book may take.
+var resumeTimeout = 90 * time.Second
+
 // DefaultRetryEvery is how often a book that could not be served is
 // tried again.
 const DefaultRetryEvery = 5 * time.Minute
@@ -258,6 +261,79 @@ type reloader struct {
 	live    map[string]*liveBook
 	served  map[string]BookConfig
 	states  states
+
+	// Sessions being opened in the background, and their outcomes not
+	// yet taken up by apply.
+	resMu    sync.Mutex
+	inflight map[string]bool
+	results  map[string]resumeResult
+}
+
+type resumeResult struct {
+	lb  *liveBook
+	err error
+}
+
+// startResume opens a book's session in the background, unless it is
+// already being opened, and tells the service when it is done. It
+// reports whether it started.
+func (r *reloader) startResume(ctx context.Context, slug string) bool {
+	r.resMu.Lock()
+	defer r.resMu.Unlock()
+	if r.inflight == nil {
+		r.inflight, r.results = map[string]bool{}, map[string]resumeResult{}
+	}
+	if r.inflight[slug] {
+		return false
+	}
+	r.inflight[slug] = true
+	go func() {
+		rctx, cancel := context.WithTimeout(ctx, resumeTimeout)
+		lb, err := r.resume(rctx, slug)
+		cancel()
+		r.resMu.Lock()
+		delete(r.inflight, slug)
+		r.results[slug] = resumeResult{lb, err}
+		r.resMu.Unlock()
+		r.e.notifyChange()
+	}()
+	return true
+}
+
+// anyOpening tells whether a session is being opened.
+func (r *reloader) anyOpening() bool {
+	r.resMu.Lock()
+	defer r.resMu.Unlock()
+	return len(r.inflight) > 0
+}
+
+// opening tells whether a book's session is being opened.
+func (r *reloader) opening(slug string) bool {
+	r.resMu.Lock()
+	defer r.resMu.Unlock()
+	return r.inflight[slug]
+}
+
+// takeResults hands over the sessions opened since the last apply; one
+// whose book left the settings meanwhile is closed.
+func (r *reloader) takeResults(inSettings map[string]bool) (map[string]*liveBook, map[string]error) {
+	r.resMu.Lock()
+	defer r.resMu.Unlock()
+	opened, failed := map[string]*liveBook{}, map[string]error{}
+	for slug, res := range r.results {
+		switch {
+		case !inSettings[slug]:
+			if res.lb != nil && res.lb.close != nil {
+				res.lb.close()
+			}
+		case res.err != nil:
+			failed[slug] = res.err
+		default:
+			opened[slug] = res.lb
+		}
+	}
+	r.results = map[string]resumeResult{}
+	return opened, failed
 }
 
 // apply opens the sessions of new books, replaces those signed in again,
@@ -268,28 +344,51 @@ func (r *reloader) apply(ctx context.Context, cfg *Config) {
 		e.logf("%s", i18n.T("the listening address changed to %s; restart the service for it to take effect", cfg.Listen))
 	}
 
+	// Sessions to open are opened in the background, each for a limited
+	// time; a book is served as soon as its own session is open, and a
+	// session that hangs never holds the other books back.
+	inSettings := map[string]bool{}
+	for _, b := range cfg.Books {
+		inSettings[b.Slug] = true
+	}
+	opened, failed := r.takeResults(inSettings)
+	for _, b := range cfg.Books {
+		if _, done := opened[b.Slug]; done {
+			continue
+		}
+		if _, done := failed[b.Slug]; done {
+			continue
+		}
+		if lb := r.live[b.Slug]; lb != nil {
+			// Signed in again elsewhere: the keyring holds another
+			// session, and the current client is closed at Proton.
+			if sess, err := e.Secrets.Session(b.Slug); err == nil && sess.UID == lb.currentUID() {
+				continue
+			}
+		}
+		if r.startResume(ctx, b.Slug) {
+			if _, known := r.states.snapshot()[b.Slug]; !known {
+				r.states.set(b.Slug, BookState{State: BookPreparing})
+			}
+		}
+	}
+
 	var books []*service.Book
 	next := map[string]*liveBook{}
 	nextServed := map[string]BookConfig{}
 	for _, b := range cfg.Books {
 		lb := r.live[b.Slug]
-		if lb != nil {
-			// Signed in again elsewhere: the keyring holds another
-			// session, and the current client is closed at Proton.
-			if sess, err := e.Secrets.Session(b.Slug); err != nil || sess.UID != lb.currentUID() {
-				lb = nil
-			}
+		isNew := false
+		if r.opening(b.Slug) && lb == nil {
+			continue // served once its session is open
 		}
-
-		isNew := lb == nil
-		if isNew {
-			var err error
-			lb, err = r.resume(ctx, b.Slug)
-			if err != nil {
-				e.logf("%s", i18n.T("book %s: not served: %v", b.Slug, err))
-				r.states.set(b.Slug, BookState{State: BookFailed, Error: err.Error()})
-				continue
-			}
+		if err, ok := failed[b.Slug]; ok {
+			e.logf("%s", i18n.T("book %s: not served: %v", b.Slug, err))
+			r.states.set(b.Slug, BookState{State: BookFailed, Error: err.Error()})
+			continue
+		}
+		if o, ok := opened[b.Slug]; ok {
+			lb, isNew = o, true
 			r.states.set(b.Slug, BookState{State: BookPreparing, Account: lb.email})
 		}
 		next[b.Slug] = lb
@@ -334,10 +433,6 @@ func (r *reloader) apply(ctx context.Context, cfg *Config) {
 		}
 	}
 	r.live, r.served = next, nextServed
-	inSettings := map[string]bool{}
-	for _, b := range cfg.Books {
-		inSettings[b.Slug] = true
-	}
 	for slug := range r.states.snapshot() {
 		if !inSettings[slug] {
 			r.states.remove(slug)
@@ -345,7 +440,7 @@ func (r *reloader) apply(ctx context.Context, cfg *Config) {
 	}
 
 	switch {
-	case len(books) == 0 && (first || removed > 0):
+	case len(books) == 0 && (first || removed > 0) && !r.anyOpening():
 		e.logf("%s", i18n.T("no book to serve yet; add one with: carddav-for-proton login <book>"))
 	case len(books) > 0 && (first || removed > 0 || len(fresh) > 0):
 		e.logf("%s", i18n.N("serving %d book on http://%s/", "serving %d books on http://%s/",
@@ -424,9 +519,13 @@ func (e *Engine) resumeProton(ctx context.Context, m *proton.Manager, slug strin
 		c.Close()
 		return nil, err
 	}
-	if user, err := c.GetUser(ctx); err == nil {
+	// The account's address only helps to recognise the book: it never
+	// holds the book back.
+	uctx, cancel := context.WithTimeout(ctx, 20*time.Second)
+	if user, err := c.GetUser(uctx); err == nil {
 		lb.email = user.Email
 	}
+	cancel()
 	lb.account = core.NewAccount(c, keys)
 	return lb, nil
 }

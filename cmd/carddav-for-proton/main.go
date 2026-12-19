@@ -330,12 +330,16 @@ func cmdWindow(trayOnly bool) {
 	if err != nil {
 		self = "carddav-for-proton"
 	}
-	ui.Run(ui.Options{
+	opts := ui.Options{
 		Client:       control.NewClient(control.UnixDialer(controlSocketPath())),
 		StartCommand: self + " serve",
 		TrayOnly:     trayOnly,
 		Show:         show,
-	})
+	}
+	if in, err := newInstaller(); err == nil {
+		opts.Installer = in
+	}
+	ui.Run(opts)
 }
 
 // cmdStatus asks the running service, through the control socket, what

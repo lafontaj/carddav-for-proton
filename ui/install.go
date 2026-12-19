@@ -1,0 +1,290 @@
+package ui
+
+import (
+	"context"
+	"errors"
+	"net"
+	"strconv"
+	"strings"
+	"time"
+
+	"fyne.io/fyne/v2"
+	"fyne.io/fyne/v2/container"
+	"fyne.io/fyne/v2/dialog"
+	"fyne.io/fyne/v2/widget"
+
+	"github.com/lafontaj/carddav-for-proton/i18n"
+)
+
+// InstallState says what is installed for the session.
+type InstallState struct {
+	// ProgramPath is where the program is installed.
+	ProgramPath      string
+	ProgramInstalled bool
+	// ProgramCurrent is true when the installed program is the one
+	// running this window.
+	ProgramCurrent bool
+
+	// Service: systemd runs the service; ServiceActive: it runs now.
+	Service       bool
+	ServiceActive bool
+	// Linger: systemd starts the service before the session opens.
+	Linger        bool
+	LingerKnown   bool
+	LingerCommand string
+
+	Autostart bool
+	Menu      bool
+	Desktop   bool
+}
+
+// Installer puts the program in place on the platform.
+type Installer interface {
+	State() InstallState
+	InstallProgram() error
+	SetService(on bool) error
+	StartService() error
+	RestartService() error
+	SetAutostart(on bool) error
+	SetMenu(on bool) error
+	SetDesktop(on bool) error
+}
+
+// installTab shows and changes what is installed.
+type installTab struct {
+	w  *window
+	in Installer
+
+	program    *widget.Label
+	installBtn *widget.Button
+	service    *widget.Check
+	linger     *widget.Label
+	lingerCmd  *widget.Entry
+	lingerCopy *widget.Button
+	autostart  *widget.Check
+	menu       *widget.Check
+	desktop    *widget.Check
+	port       *widget.Entry
+	portShown  string
+	host       string
+
+	// updating is true while the boxes are set from the state, so that
+	// their callbacks do nothing.
+	updating bool
+}
+
+func newInstallTab(w *window, in Installer) *installTab {
+	t := &installTab{w: w, in: in}
+
+	t.program = widget.NewLabel("")
+	t.program.Wrapping = fyne.TextWrapWord
+	t.installBtn = widget.NewButton(i18n.T("Install this version"), t.installProgram)
+
+	t.service = widget.NewCheck(i18n.T("Run the service in the background, started by systemd"), func(on bool) {
+		t.change(on, in.SetService)
+	})
+	t.linger = widget.NewLabel("")
+	t.linger.Wrapping = fyne.TextWrapWord
+	t.lingerCmd = widget.NewEntry()
+	t.lingerCopy = widget.NewButton(i18n.T("Copy"), func() {
+		w.app.Clipboard().SetContent(t.lingerCmd.Text)
+	})
+
+	t.autostart = widget.NewCheck(i18n.T("Show the icon in the system tray when the session opens"), func(on bool) {
+		t.change(on, in.SetAutostart)
+	})
+	t.menu = widget.NewCheck(i18n.T("Entry in the menu (Internet)"), func(on bool) {
+		t.change(on, in.SetMenu)
+	})
+	t.desktop = widget.NewCheck(i18n.T("Shortcut on the desktop"), func(on bool) {
+		t.change(on, in.SetDesktop)
+	})
+
+	t.port = widget.NewEntry()
+	return t
+}
+
+func (t *installTab) content() fyne.CanvasObject {
+	lingerHelp := widget.NewLabel(i18n.T("Linger lets systemd start the service when the computer starts, before you sign in; the service then waits for your keyring. Turning it on needs the administrator password, in a terminal:"))
+	lingerHelp.Wrapping = fyne.TextWrapWord
+	portHelp := widget.NewLabel(i18n.T("Each account of this computer needs its own port. The new port applies when the service restarts; Thunderbird's books must then be given the new location."))
+	portHelp.Wrapping = fyne.TextWrapWord
+
+	return container.NewVScroll(container.NewVBox(
+		widget.NewLabelWithStyle(i18n.T("Program"), fyne.TextAlignLeading, fyne.TextStyle{Bold: true}),
+		t.program,
+		container.NewHBox(t.installBtn),
+		widget.NewSeparator(),
+		widget.NewLabelWithStyle(i18n.T("Service"), fyne.TextAlignLeading, fyne.TextStyle{Bold: true}),
+		t.service,
+		t.linger,
+		lingerHelp,
+		container.NewBorder(nil, nil, nil, t.lingerCopy, t.lingerCmd),
+		widget.NewSeparator(),
+		widget.NewLabelWithStyle(i18n.T("Session and desktop"), fyne.TextAlignLeading, fyne.TextStyle{Bold: true}),
+		t.autostart,
+		t.menu,
+		t.desktop,
+		widget.NewSeparator(),
+		widget.NewLabelWithStyle(i18n.T("Port"), fyne.TextAlignLeading, fyne.TextStyle{Bold: true}),
+		container.NewHBox(widget.NewLabel(i18n.T("Port of the service:")),
+			container.NewGridWrap(fyne.NewSize(90, t.port.MinSize().Height), t.port),
+			widget.NewButton(i18n.T("Apply"), t.applyPort)),
+		portHelp,
+	))
+}
+
+// reload reads the state; the state is read outside the window's thread,
+// since it runs systemctl and loginctl.
+func (t *installTab) reload() {
+	go func() {
+		st := t.in.State()
+		fyne.Do(func() { t.show(st) })
+	}()
+}
+
+func (t *installTab) show(st InstallState) {
+	switch {
+	case !st.ProgramInstalled:
+		t.program.SetText(i18n.T("Not installed yet. Installing copies this program to %s, where the service, the menu and the shortcuts find it.", st.ProgramPath))
+	case st.ProgramCurrent:
+		t.program.SetText(i18n.T("Installed in %s: the version running this window.", st.ProgramPath))
+	default:
+		t.program.SetText(i18n.T("Installed in %s, but another version than the one running this window. Install this version to replace it.", st.ProgramPath))
+	}
+	if st.ProgramInstalled && st.ProgramCurrent {
+		t.installBtn.Disable()
+	} else {
+		t.installBtn.Enable()
+	}
+
+	t.updating = true
+	t.service.SetChecked(st.Service)
+	t.autostart.SetChecked(st.Autostart)
+	t.menu.SetChecked(st.Menu)
+	t.desktop.SetChecked(st.Desktop)
+	t.updating = false
+	for _, c := range []*widget.Check{t.service, t.autostart, t.menu, t.desktop} {
+		if st.ProgramInstalled || c.Checked {
+			c.Enable()
+		} else {
+			c.Disable()
+		}
+	}
+
+	switch {
+	case !st.LingerKnown:
+		t.linger.SetText(i18n.T("Whether the service starts before you sign in (linger) cannot be read."))
+	case st.Linger:
+		t.linger.SetText(i18n.T("Linger is on: the service starts with the computer and waits for your keyring."))
+	default:
+		t.linger.SetText(i18n.T("Linger is off: the service starts when you sign in."))
+	}
+	t.lingerCmd.SetText(st.LingerCommand)
+	if st.Linger {
+		t.lingerCmd.Disable()
+		t.lingerCopy.Disable()
+	} else {
+		t.lingerCmd.Enable()
+		t.lingerCopy.Enable()
+	}
+}
+
+// setListen follows the address of the service from its status.
+func (t *installTab) setListen(listen string) {
+	host, port, err := net.SplitHostPort(listen)
+	if err != nil {
+		return
+	}
+	t.host = host
+	if t.port.Text == "" || t.port.Text == t.portShown {
+		t.port.SetText(port)
+	}
+	t.portShown = port
+}
+
+// change applies a box, then reads the state again, so that a refused
+// change shows as it really is.
+func (t *installTab) change(on bool, set func(bool) error) {
+	if t.updating {
+		return
+	}
+	go func() {
+		err := set(on)
+		st := t.in.State()
+		fyne.Do(func() {
+			if err != nil {
+				t.w.inform(i18n.T("Not changed"), err.Error())
+			}
+			t.show(st)
+			t.w.forceRefresh()
+		})
+	}()
+}
+
+func (t *installTab) installProgram() {
+	t.installBtn.Disable()
+	go func() {
+		err := t.in.InstallProgram()
+		st := t.in.State()
+		fyne.Do(func() {
+			t.show(st)
+			if err != nil {
+				t.w.inform(i18n.T("Not installed"), err.Error())
+				return
+			}
+			msg := i18n.T("The program is installed in %s.", st.ProgramPath)
+			if st.ServiceActive {
+				msg += "\n" + i18n.T("The service was restarted with it.")
+			}
+			t.w.inform(i18n.T("Installed"), msg)
+		})
+	}()
+}
+
+func (t *installTab) applyPort() {
+	port, err := strconv.Atoi(strings.TrimSpace(t.port.Text))
+	if err != nil || port < 1024 || port > 65535 {
+		t.w.inform(i18n.T("Not changed"), errors.New(i18n.T("%q is not a port between 1024 and 65535", t.port.Text)).Error())
+		return
+	}
+	host := t.host
+	if host == "" {
+		host = "127.0.0.1"
+	}
+	addr := net.JoinHostPort(host, strconv.Itoa(port))
+	go func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+		defer cancel()
+		err := t.w.opts.Client.SetListen(ctx, addr)
+		st := t.in.State()
+		fyne.Do(func() {
+			if err != nil {
+				t.w.inform(i18n.T("Not changed"), err.Error())
+				return
+			}
+			if !st.ServiceActive {
+				t.w.inform(i18n.T("Port changed"), i18n.T("The service uses %s from its next start.", addr))
+				return
+			}
+			l := widget.NewLabel(i18n.T("The service uses %s from its next start. Restart it now? Thunderbird's books must then be given the new location.", addr))
+			l.Wrapping = fyne.TextWrapWord
+			d := dialog.NewCustomConfirm(i18n.T("Port changed"), i18n.T("Restart"), i18n.T("Later"), l, func(ok bool) {
+				if !ok {
+					return
+				}
+				go func() {
+					err := t.in.RestartService()
+					fyne.Do(func() {
+						if err != nil {
+							t.w.inform(i18n.T("Not restarted"), err.Error())
+						}
+						t.w.forceRefresh()
+					})
+				}()
+			}, t.w.win)
+			d.Resize(fyne.NewSize(480, 0))
+			d.Show()
+		})
+	}()
+}

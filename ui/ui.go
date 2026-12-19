@@ -56,6 +56,9 @@ type Options struct {
 	// Show receives a value when another launch of the program asks
 	// this one to show its window.
 	Show <-chan struct{}
+	// Installer puts the program in place; nil hides the Installation
+	// tab.
+	Installer Installer
 }
 
 // window holds the widgets and the last state shown.
@@ -72,8 +75,10 @@ type window struct {
 	logTxt     *widget.Label
 	logScroll  *container.Scroll
 
-	trash *trashTab
-	tb    *thunderbirdTab
+	trash   *trashTab
+	tb      *thunderbirdTab
+	install *installTab
+	startBt *widget.Button
 
 	desk      desktop.App // nil when the desktop has no system tray
 	alertIcon bool
@@ -156,7 +161,9 @@ func (w *window) setAlert(alert bool) {
 func (w *window) build() {
 	w.banner = widget.NewLabel("")
 	w.banner.Wrapping = fyne.TextWrapWord
-	w.bannerBox = container.NewVBox(w.banner, widget.NewSeparator())
+	w.startBt = widget.NewButton(i18n.T("Start the service"), w.startService)
+	w.startBt.Hide()
+	w.bannerBox = container.NewVBox(w.banner, container.NewHBox(w.startBt), widget.NewSeparator())
 	w.bannerBox.Hide()
 
 	w.books = container.NewVBox()
@@ -193,12 +200,22 @@ func (w *window) build() {
 		tbItem,
 		container.NewTabItem(i18n.T("State"), stateTab),
 	)
+	var installItem *container.TabItem
+	if w.opts.Installer != nil {
+		w.install = newInstallTab(w, w.opts.Installer)
+		installItem = container.NewTabItem(i18n.T("Installation"), w.install.content())
+		tabs.Append(installItem)
+	}
 	tabs.OnSelected = func(item *container.TabItem) {
 		switch item {
 		case trashItem:
 			w.trash.reload()
 		case tbItem:
 			w.tb.reload()
+		case installItem:
+			if installItem != nil {
+				w.install.reload()
+			}
 		}
 	}
 	w.win.SetContent(container.NewBorder(w.bannerBox, nil, nil, nil, tabs))
@@ -260,9 +277,13 @@ func (w *window) showNotRunning(notRunning bool) {
 	w.mu.Unlock()
 	if !notRunning {
 		w.bannerBox.Hide()
+		w.startBt.Hide()
 		return
 	}
 	w.setAlert(true)
+	if w.opts.Installer != nil {
+		w.startBt.Show()
+	}
 	w.banner.SetText(i18n.T("The service is not running, so Thunderbird cannot reach the contacts and nothing can be changed here. Start it in a terminal with:\n%s", w.opts.StartCommand))
 	w.bannerBox.Show()
 	w.addButton.Disable()
@@ -291,6 +312,9 @@ func (w *window) showStatus(st *control.Status) {
 	w.addButton.Enable()
 	w.serviceTxt.SetText(i18n.T("The service is running (%s).\nThunderbird reaches it at http://%s/.", st.Version, st.Listen))
 	w.trash.setBooks(st.Books, st.TrashDays)
+	if w.install != nil {
+		w.install.setListen(st.Listen)
+	}
 
 	// Rebuild the rows only when something shown changed, so that a
 	// click is never lost under a refresh.
@@ -363,6 +387,22 @@ func (w *window) bookRow(b control.Book) fyne.CanvasObject {
 	logout := widget.NewButton(i18n.T("Disconnect…"), func() { w.confirmLogout(b) })
 
 	return container.NewVBox(title, ident, state, write, container.NewHBox(reconnect, logout))
+}
+
+// startService starts the service under systemd, or says how to.
+func (w *window) startService() {
+	w.startBt.Disable()
+	go func() {
+		err := w.opts.Installer.StartService()
+		fyne.Do(func() {
+			w.startBt.Enable()
+			if err != nil {
+				w.inform(i18n.T("Service not started"), err.Error())
+				return
+			}
+			w.forceRefresh()
+		})
+	}()
 }
 
 // forceRefresh redraws the rows at the next status, even unchanged.

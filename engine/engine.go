@@ -14,6 +14,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net"
+	"net/http"
+	"strings"
 	"sync"
 	"time"
 
@@ -214,9 +217,48 @@ func (e *Engine) currentPassword() string {
 	return e.password
 }
 
+// Limits on every request to Proton. Without them a request whose
+// answer never comes, after a network change for instance, waits
+// forever; with them it fails, and the client tries it again.
+const (
+	dialTimeout     = 30 * time.Second
+	responseTimeout = 60 * time.Second
+)
+
 func (e *Engine) newManager() *proton.Manager {
-	return proton.New(proton.WithAppVersion(AppVersion))
+	dialer := &net.Dialer{Timeout: dialTimeout, KeepAlive: 30 * time.Second}
+	transport := &http.Transport{
+		Proxy:                 http.ProxyFromEnvironment,
+		DialContext:           dialer.DialContext,
+		TLSHandshakeTimeout:   15 * time.Second,
+		ResponseHeaderTimeout: responseTimeout,
+		IdleConnTimeout:       90 * time.Second,
+		ForceAttemptHTTP2:     true,
+		// A connection kept open across a network change can die
+		// without a word; checking it is alive closes it soon, and the
+		// next requests open a fresh one.
+		HTTP2: &http.HTTP2Config{
+			SendPingTimeout: 30 * time.Second,
+			PingTimeout:     15 * time.Second,
+		},
+	}
+	return proton.New(
+		proton.WithAppVersion(AppVersion),
+		proton.WithTransport(transport),
+		proton.WithLogger(apiLogger{e}),
+	)
 }
+
+// apiLogger puts the notes of the Proton client in the service's journal.
+type apiLogger struct{ e *Engine }
+
+func (l apiLogger) Errorf(format string, v ...any) {
+	l.e.logf("%s", i18n.T("Proton client: %s", strings.TrimSpace(fmt.Sprintf(format, v...))))
+}
+func (l apiLogger) Warnf(format string, v ...any) {
+	l.e.logf("%s", i18n.T("Proton client: %s", strings.TrimSpace(fmt.Sprintf(format, v...))))
+}
+func (l apiLogger) Debugf(string, ...any) {}
 
 // LogoutResult says what happened at Proton and on this machine.
 type LogoutResult struct {

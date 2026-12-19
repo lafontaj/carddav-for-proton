@@ -328,3 +328,61 @@ func TestFailedBookIsTriedAgain(t *testing.T) {
 	states, _ := e.BookStates()
 	t.Fatalf("book not served after a retry: %+v", states["home"])
 }
+
+// A book whose session hangs does not hold the other books back, and is
+// left out once its time is up.
+func TestHangingSessionDoesNotHoldTheOthers(t *testing.T) {
+	old := resumeTimeout
+	resumeTimeout = 300 * time.Millisecond
+	defer func() { resumeTimeout = old }()
+
+	e := newTestEngine(t, BookConfig{Slug: "slow"}, BookConfig{Slug: "fast"})
+	cfg, _ := e.Config()
+	cfg.Listen = "127.0.0.1:0"
+	if err := cfg.Save(e.ConfigPath); err != nil {
+		t.Fatal(err)
+	}
+	e.CheckEvery = 20 * time.Millisecond
+	e.RetryEvery = time.Hour
+	saveSession(t, e, "slow", "uid-s")
+	saveSession(t, e, "fast", "uid-f")
+
+	kr, err := coretest.NewKeyRing("user")
+	if err != nil {
+		t.Fatal(err)
+	}
+	e.resume = func(ctx context.Context, slug string) (*liveBook, error) {
+		if slug == "slow" {
+			<-ctx.Done()
+			return nil, ctx.Err()
+		}
+		return &liveBook{account: core.NewAccount(coretest.NewFakeContacts(), &core.Keys{User: kr, Decrypt: kr}), uid: "uid-f"}, nil
+	}
+
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan error, 1)
+	go func() { done <- e.Serve(ctx) }()
+	defer func() { cancel(); <-done }()
+
+	// The fast book is served well before the slow one gives up.
+	deadline := time.Now().Add(200 * time.Millisecond)
+	for time.Now().Before(deadline) {
+		if states, ok := e.BookStates(); ok && states["fast"].State == BookReady {
+			break
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	if states, _ := e.BookStates(); states["fast"].State != BookReady {
+		t.Fatalf("fast book held back: %+v", states)
+	}
+
+	deadline = time.Now().Add(5 * time.Second)
+	for time.Now().Before(deadline) {
+		if states, _ := e.BookStates(); states["slow"].State == BookFailed {
+			return
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	states, _ := e.BookStates()
+	t.Fatalf("slow book not reported as failed: %+v", states["slow"])
+}
