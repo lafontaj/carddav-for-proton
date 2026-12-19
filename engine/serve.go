@@ -76,6 +76,21 @@ func (e *Engine) Serve(ctx context.Context) error {
 	defer m.Close()
 
 	resume := e.resume
+	if resume == nil && e.OpenAccount != nil {
+		resume = func(ctx context.Context, slug string) (*liveBook, error) {
+			sess, err := e.Secrets.Session(slug)
+			if err != nil {
+				return nil, err
+			}
+			account, email, err := e.OpenAccount(ctx, slug)
+			if err != nil {
+				return nil, err
+			}
+			// The stored session's UID marks the book as already open,
+			// as for a session resumed at Proton.
+			return &liveBook{account: account, email: email, uid: sess.UID}, nil
+		}
+	}
 	if resume == nil {
 		resume = func(ctx context.Context, slug string) (*liveBook, error) {
 			return e.resumeProton(ctx, m, slug)

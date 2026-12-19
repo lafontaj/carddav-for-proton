@@ -21,8 +21,9 @@ type BookConfig struct {
 	// Account is the address of the Proton account, read when signing
 	// in, so that one can tell which account a book shows.
 	Account string `json:"account,omitempty"`
-	// Writable lets Thunderbird create and change contacts. Off by
-	// default; deleting stays refused either way.
+	// Writable lets Thunderbird create, change and delete contacts; a
+	// copy of each deleted contact goes to the trash first. Off by
+	// default.
 	Writable bool `json:"writable,omitempty"`
 }
 

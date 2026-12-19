@@ -22,6 +22,7 @@ import (
 
 	"github.com/ProtonMail/go-proton-api"
 
+	"github.com/lafontaj/carddav-for-proton/core"
 	"github.com/lafontaj/carddav-for-proton/i18n"
 	"github.com/lafontaj/carddav-for-proton/version"
 )
@@ -67,6 +68,11 @@ type Engine struct {
 	// settings.
 	changedOnce sync.Once
 	changed     chan struct{}
+
+	// OpenAccount, when set, replaces Proton: it gives the contacts of a
+	// book and the address of its account. The program that takes the
+	// screenshots of the documentation uses it; nil reaches Proton.
+	OpenAccount func(ctx context.Context, slug string) (*core.Account, string, error)
 
 	// resume replaces the opening of a session at Proton, in tests.
 	resume resumeFunc

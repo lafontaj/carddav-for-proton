@@ -57,9 +57,12 @@ type Options struct {
 	// Show receives a value when another launch of the program asks
 	// this one to show its window.
 	Show <-chan struct{}
-	// Installer puts the program in place; nil hides the Installation
-	// tab.
+	// Installer puts the program in place; nil hides the Settings tab.
 	Installer Installer
+	// Shots, when set, runs once the window shows: the program that
+	// takes the screenshots of the documentation drives the window with
+	// it. The program for users leaves it nil.
+	Shots func(Shooter)
 }
 
 // window holds the widgets and the last state shown.
@@ -150,6 +153,9 @@ func Run(opts Options) {
 
 	if !opts.TrayOnly || w.desk == nil {
 		w.win.Show()
+	}
+	if opts.Shots != nil {
+		go opts.Shots(Shooter{w: w})
 	}
 	a.Run()
 }
