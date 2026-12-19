@@ -2,7 +2,6 @@ package engine
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"net"
 	"net/http"
@@ -510,12 +509,12 @@ func (r *reloader) closeAll() {
 func (e *Engine) resumeProton(ctx context.Context, m *proton.Manager, slug string) (*liveBook, error) {
 	sess, err := e.Secrets.Session(slug)
 	if err != nil {
-		return nil, errors.New(i18n.T("no session in the keyring (%v); run: carddav-for-proton login %s", err, slug))
+		return nil, &SessionError{msg: i18n.T("no session in the keyring (%v); run: carddav-for-proton login %s", err, slug), Err: err}
 	}
 
 	c, auth, err := m.NewClientWithRefresh(ctx, sess.UID, sess.RefreshToken)
 	if err != nil {
-		return nil, errors.New(i18n.T("Proton refused to resume the session (%v); run: carddav-for-proton login %s", err, slug))
+		return nil, &SessionError{msg: i18n.T("Proton refused to resume the session (%v); run: carddav-for-proton login %s", err, slug), Err: err}
 	}
 	lb := &liveBook{uid: auth.UID, close: c.Close}
 	if err := e.Secrets.UpdateTokens(slug, auth.UID, auth.AccessToken, auth.RefreshToken); err != nil {
