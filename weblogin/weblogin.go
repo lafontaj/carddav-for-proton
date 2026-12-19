@@ -46,6 +46,10 @@ var forkAAD = []byte("fork")
 // ErrTimeout means the user did not finish signing in in time.
 var ErrTimeout = errors.New("sign-in not completed in time")
 
+// ErrUnreachable means the wait ended while Proton could not be reached:
+// the last attempts failed on the network, not on a refusal by Proton.
+var ErrUnreachable = errors.New("Proton could not be reached while waiting for the sign-in")
+
 // Session is what a completed sign-in yields.
 type Session struct {
 	UID          string
@@ -108,6 +112,7 @@ type Pending struct {
 	client   *Client
 	selector string
 	key      []byte
+	wake     chan struct{}
 	// SignInURL is the page to open, on this machine or another device.
 	SignInURL string
 }
@@ -123,6 +128,37 @@ func (e *APIError) Error() string {
 	return fmt.Sprintf("Proton answered %d (code %d): %s", e.Status, e.Code, e.Message)
 }
 
+// NetError means Proton could not be reached: no network, a name that does
+// not resolve, a connection cut. It can pass on its own.
+//
+// The address of the request is left out of the message on purpose: while
+// a sign-in waits, it holds the selector, and whoever knows the selector
+// can collect the session once the user has signed in.
+type NetError struct{ Err error }
+
+func (e *NetError) Error() string { return "Proton could not be reached: " + e.Err.Error() }
+func (e *NetError) Unwrap() error { return e.Err }
+
+// netError wraps a failure of the network, without the request's address.
+func netError(err error) error {
+	var u *url.Error
+	if errors.As(err, &u) {
+		err = u.Err
+	}
+	return &NetError{Err: err}
+}
+
+// transient tells the failures that may pass on their own: the network,
+// and Proton being busy or failing for a moment.
+func transient(err error) bool {
+	var n *NetError
+	if errors.As(err, &n) {
+		return true
+	}
+	var a *APIError
+	return errors.As(err, &a) && (a.Status >= 500 || a.Status == http.StatusTooManyRequests)
+}
+
 func (c *Client) get(ctx context.Context, path string, out any) error {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, c.baseURL()+path, nil)
 	if err != nil {
@@ -133,13 +169,13 @@ func (c *Client) get(ctx context.Context, path string, out any) error {
 
 	res, err := c.http().Do(req)
 	if err != nil {
-		return err
+		return netError(err)
 	}
 	defer res.Body.Close()
 
 	body, err := io.ReadAll(io.LimitReader(res.Body, 1<<20))
 	if err != nil {
-		return err
+		return netError(err)
 	}
 
 	if res.StatusCode != http.StatusOK {
@@ -180,6 +216,7 @@ func (c *Client) Start(ctx context.Context) (*Pending, error) {
 		client:    c,
 		selector:  init.Selector,
 		key:       key,
+		wake:      make(chan struct{}, 1),
 		SignInURL: SignInURL(c.accountURL(), init.UserCode, key, c.clientID()),
 	}, nil
 }
@@ -190,23 +227,49 @@ func SignInURL(accountURL, userCode string, key []byte, clientID string) string 
 	return accountURL + "/desktop/login?app=drive&pv=3#payload=" + url.QueryEscape(payload)
 }
 
+// Poke asks Wait to look at once, without waiting for the next interval.
+// An application calls it when it comes back to the screen: a phone may
+// cut the network of an application in the background, and the user has
+// often finished signing in by the time they come back.
+func (p *Pending) Poke() {
+	select {
+	case p.wake <- struct{}{}:
+	default:
+	}
+}
+
 // Wait polls until the user has signed in, the context ends, or the
-// timeout passes.
+// timeout passes. A failure that may pass on its own, such as the network
+// being cut for a while, does not end the wait: it ends with
+// ErrUnreachable only if Proton still could not be reached at the end.
 func (p *Pending) Wait(ctx context.Context) (*Session, error) {
 	c := p.client
 	deadline := time.Now().Add(orDefault(c.Timeout, 10*time.Minute))
 	delay := orDefault(c.InitialDelay, 5*time.Second)
 
+	// lastErr is the failure of the last attempt, nil once Proton answered.
+	var lastErr error
+	ended := func(cause error) error {
+		if lastErr != nil {
+			return fmt.Errorf("%w (last failure: %v)", ErrUnreachable, lastErr)
+		}
+		return cause
+	}
+
 	for {
 		select {
 		case <-ctx.Done():
+			if errors.Is(ctx.Err(), context.DeadlineExceeded) {
+				return nil, ended(ErrTimeout)
+			}
 			return nil, ctx.Err()
 		case <-time.After(delay):
+		case <-p.wake:
 		}
 		delay = orDefault(c.PollInterval, 5*time.Second)
 
 		if time.Now().After(deadline) {
-			return nil, ErrTimeout
+			return nil, ended(ErrTimeout)
 		}
 
 		var status struct {
@@ -220,6 +283,11 @@ func (p *Pending) Wait(ctx context.Context) (*Session, error) {
 		var apiErr *APIError
 		if errors.As(err, &apiErr) && apiErr.Status == http.StatusUnprocessableEntity {
 			// Not signed in yet.
+			lastErr = nil
+			continue
+		}
+		if err != nil && transient(err) {
+			lastErr = err
 			continue
 		}
 		if err != nil {

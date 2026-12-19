@@ -350,6 +350,9 @@ msgstr "Proton %s"
 msgid "Proton account: %s · short name: %s"
 msgstr "Conta Proton: %s · nome curto: %s"
 
+msgid "Proton cannot be reached. Check the connection, then try again."
+msgstr "Não é possível contactar o Proton. Verifique a ligação e tente novamente."
+
 msgid "Proton client: %s"
 msgstr "Cliente Proton: %s"
 

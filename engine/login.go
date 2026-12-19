@@ -38,11 +38,28 @@ func (e *Engine) BeginLogin(ctx context.Context, slug, name string) (*Login, err
 	}
 
 	pending, err := (&weblogin.Client{AppVersion: AppVersion}).Start(ctx)
+	var netErr *weblogin.NetError
+	if errors.As(err, &netErr) {
+		return nil, &UnreachableError{Err: err}
+	}
 	if err != nil {
 		return nil, wrap(err, "Proton refused to start a browser sign-in")
 	}
 	return &Login{URL: pending.SignInURL, e: e, slug: slug, name: name, pending: pending}, nil
 }
+
+// Poke asks the wait to look at once whether the user has signed in. A
+// phone calls it when the application comes back to the screen.
+func (l *Login) Poke() { l.pending.Poke() }
+
+// UnreachableError means Proton could not be reached. Its message is meant
+// for the user; the technical cause stays available to errors.As.
+type UnreachableError struct{ Err error }
+
+func (e *UnreachableError) Error() string {
+	return i18n.T("Proton cannot be reached. Check the connection, then try again.")
+}
+func (e *UnreachableError) Unwrap() error { return e.Err }
 
 // LoginResult describes a completed sign-in.
 type LoginResult struct {
@@ -61,6 +78,9 @@ func (l *Login) Finish(ctx context.Context) (*LoginResult, error) {
 	e := l.e
 
 	session, err := l.pending.Wait(ctx)
+	if errors.Is(err, weblogin.ErrUnreachable) {
+		return nil, &UnreachableError{Err: err}
+	}
 	if err != nil {
 		return nil, wrap(err, "browser sign-in not completed")
 	}

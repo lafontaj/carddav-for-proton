@@ -227,3 +227,176 @@ func TestAppVersionIsRequired(t *testing.T) {
 		t.Fatal("started without an app version")
 	}
 }
+
+// cutNetwork fails the polls of the sign-in while cut returns true, the way
+// a phone does once an application is in the background.
+type cutNetwork struct {
+	next http.RoundTripper
+	cut  func(polls int) bool
+	mu   sync.Mutex
+	n    int
+}
+
+func (c *cutNetwork) RoundTrip(r *http.Request) (*http.Response, error) {
+	if strings.HasPrefix(r.URL.Path, "/auth/v4/sessions/forks/") {
+		c.mu.Lock()
+		c.n++
+		cut := c.cut(c.n)
+		c.mu.Unlock()
+		if cut {
+			return nil, errors.New("lookup drive-api.proton.me: no such host")
+		}
+	}
+	return c.next.RoundTrip(r)
+}
+
+func cutClient(srv *httptest.Server, cut func(polls int) bool) *weblogin.Client {
+	c := newClient(srv)
+	c.HTTP = &http.Client{Transport: &cutNetwork{next: srv.Client().Transport, cut: cut}}
+	return c
+}
+
+func TestNetworkCutDoesNotEndTheWait(t *testing.T) {
+	f := &fakeProton{t: t}
+	f.payload = func(key []byte) string { return seal(t, key, `{"keyPassword":"derived-secret"}`) }
+	srv := httptest.NewServer(f)
+	defer srv.Close()
+
+	// The network is cut for the second to the fifth poll.
+	pending, err := cutClient(srv, func(n int) bool { return n >= 2 && n <= 5 }).Start(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, key, _ := keyFromURL(t, pending.SignInURL)
+	f.mu.Lock()
+	f.key = key
+	f.mu.Unlock()
+
+	s, err := pending.Wait(context.Background())
+	if err != nil {
+		t.Fatalf("the wait ended on a network cut: %v", err)
+	}
+	if string(s.KeyPassword) != "derived-secret" {
+		t.Fatalf("unexpected session: %+v", s)
+	}
+}
+
+func TestBusyProtonDoesNotEndTheWait(t *testing.T) {
+	f := &fakeProton{t: t}
+	f.payload = func(key []byte) string { return seal(t, key, `{"keyPassword":"k"}`) }
+	busy := 2
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if strings.HasPrefix(r.URL.Path, "/auth/v4/sessions/forks/") && busy > 0 {
+			busy--
+			w.WriteHeader(http.StatusServiceUnavailable)
+			return
+		}
+		f.ServeHTTP(w, r)
+	}))
+	defer srv.Close()
+
+	pending, err := newClient(srv).Start(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, key, _ := keyFromURL(t, pending.SignInURL)
+	f.key = key
+
+	if _, err := pending.Wait(context.Background()); err != nil {
+		t.Fatalf("the wait ended on a 503: %v", err)
+	}
+}
+
+func TestStillUnreachableAtTheEnd(t *testing.T) {
+	f := &fakeProton{t: t}
+	srv := httptest.NewServer(f)
+	defer srv.Close()
+
+	c := cutClient(srv, func(int) bool { return true })
+	c.Timeout = 30 * time.Millisecond
+	pending, err := c.Start(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	_, err = pending.Wait(context.Background())
+	if !errors.Is(err, weblogin.ErrUnreachable) {
+		t.Fatalf("err = %v, want ErrUnreachable", err)
+	}
+}
+
+func TestAddressIsNotInNetworkErrors(t *testing.T) {
+	// Nothing listens on this port: every request fails on the network.
+	srv := httptest.NewServer(http.NotFoundHandler())
+	base := srv.URL
+	srv.Close()
+
+	c := &weblogin.Client{BaseURL: base, AppVersion: "external-drive-test@0.0.1-alpha"}
+	_, err := c.Start(context.Background())
+	var netErr *weblogin.NetError
+	if !errors.As(err, &netErr) {
+		t.Fatalf("err = %v, want a NetError", err)
+	}
+	if strings.Contains(err.Error(), "/auth/") {
+		t.Fatalf("the request's address is in the message: %v", err)
+	}
+}
+
+func TestPokeLooksAtOnce(t *testing.T) {
+	f := &fakeProton{t: t}
+	f.payload = func(key []byte) string { return seal(t, key, `{"keyPassword":"k"}`) }
+	srv := httptest.NewServer(f)
+	defer srv.Close()
+
+	c := newClient(srv)
+	c.InitialDelay = time.Hour
+	c.PollInterval = time.Hour
+	pending, err := c.Start(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, key, _ := keyFromURL(t, pending.SignInURL)
+	f.key = key
+
+	done := make(chan error, 1)
+	go func() {
+		_, err := pending.Wait(context.Background())
+		done <- err
+	}()
+	pending.Poke()
+
+	select {
+	case err := <-done:
+		if err != nil {
+			t.Fatal(err)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("Poke did not make the wait look")
+	}
+}
+
+func TestPokeBeforeTheWaitIsKept(t *testing.T) {
+	f := &fakeProton{t: t}
+	f.payload = func(key []byte) string { return seal(t, key, `{"keyPassword":"k"}`) }
+	srv := httptest.NewServer(f)
+	defer srv.Close()
+
+	c := newClient(srv)
+	c.InitialDelay = time.Hour
+	pending, err := c.Start(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, key, _ := keyFromURL(t, pending.SignInURL)
+	f.key = key
+
+	// Several pokes before the wait starts: one look, no blocking.
+	pending.Poke()
+	pending.Poke()
+
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	if _, err := pending.Wait(ctx); err != nil {
+		t.Fatal(err)
+	}
+}
