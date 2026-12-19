@@ -1,7 +1,9 @@
 name: Release
 
 # Builds the program and publishes it on the release of the tag, with its
-# SHA-256 and the licence. Started by pushing a tag v<version>; the version
+# SHA-256 and the licence. A version with a suffix, such as 0.2.0-rc1, is
+# published as a pre-release; any other becomes the latest release, which
+# the README downloads through releases/latest. Started by pushing a tag v<version>; the version
 # must be the one written in version/version.go, and every test must pass:
 # otherwise nothing is published.
 #
@@ -67,7 +69,7 @@ jobs:
           cp LICENSE dist/LICENSE
           version="${{ steps.version.outputs.version }}"
           pre=""
-          case "$version" in 0.*|*-*) pre="--prerelease" ;; esac
+          case "$version" in *-*) pre="--prerelease" ;; esac
           gh release create "$GITHUB_REF_NAME" dist/* $pre \
             --title "carddav-for-proton $version" \
             --notes "carddav-for-proton $version for Linux (x86-64), built by this workflow from the sources of this tag. Download it, check it with \`sha256sum -c $ASSET.sha256\`, make it executable and run it, then click *Install this version* in its Settings tab; see the README. This is a third-party program, not made or supported by Proton."
