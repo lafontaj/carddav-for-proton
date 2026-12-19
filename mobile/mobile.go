@@ -7,10 +7,20 @@ package mobile
 
 import (
 	"context"
+	"crypto/rand"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"net"
+	"net/url"
 	"path/filepath"
 	"sync"
 	"time"
 
+	"github.com/ProtonMail/go-proton-api"
+
+	"github.com/lafontaj/carddav-for-proton/cardfields"
+	"github.com/lafontaj/carddav-for-proton/core"
 	"github.com/lafontaj/carddav-for-proton/engine"
 	"github.com/lafontaj/carddav-for-proton/i18n"
 	"github.com/lafontaj/carddav-for-proton/version"
@@ -52,6 +62,9 @@ func (st store) Delete(key string) error     { return st.s.Delete(key) }
 // Bridge is the engine of one Android user.
 type Bridge struct {
 	e *engine.Engine
+
+	mu   sync.Mutex
+	last string
 }
 
 // NewBridge opens the engine on the application's own folder.
@@ -118,4 +131,179 @@ func (l *Login) Poke() { l.l.Poke() }
 // Cancel gives up the sign-in; Finish then returns an error.
 func (l *Login) Cancel() {
 	l.once.Do(l.cancel)
+}
+
+// NewSlug gives a fresh short name for a book. On a phone a book is named
+// after its Android account, so the short name only has to be unique.
+func NewSlug() string {
+	b := make([]byte, 6)
+	_, _ = rand.Read(b)
+	return "p" + hex.EncodeToString(b)
+}
+
+// Kinds of failure, so that the application can word them in the
+// language of the phone and tell Android whether to try again.
+const (
+	FailNone    = ""
+	FailNetwork = "network"
+	FailSession = "session"
+	FailOther   = "other"
+)
+
+// kind sorts a failure. The network comes first: a session that could not
+// be resumed for want of network is still good.
+func kind(err error) string {
+	if err == nil {
+		return FailNone
+	}
+	var pn *proton.NetError
+	var ne net.Error
+	var ue *url.Error
+	var un *engine.UnreachableError
+	if errors.As(err, &pn) || errors.As(err, &ne) || errors.As(err, &ue) || errors.As(err, &un) ||
+		errors.Is(err, context.DeadlineExceeded) {
+		return FailNetwork
+	}
+	var se *engine.SessionError
+	if errors.As(err, &se) {
+		return FailSession
+	}
+	var ae *proton.APIError
+	if errors.As(err, &ae) && ae.Status == 401 {
+		return FailSession
+	}
+	return FailOther
+}
+
+// Books returns the books of this phone as JSON: [{"slug","account"}].
+func (b *Bridge) Books() (string, error) {
+	cfg, err := b.e.Config()
+	if err != nil {
+		return "", err
+	}
+	type book struct {
+		Slug    string `json:"slug"`
+		Account string `json:"account"`
+	}
+	out := []book{}
+	for _, bc := range cfg.Books {
+		out = append(out, book{Slug: bc.Slug, Account: bc.Account})
+	}
+	data, err := json.Marshal(out)
+	return string(data), err
+}
+
+// Logout closes the session of a book at Proton and forgets the book.
+// Nothing is deleted at Proton. If Proton cannot be reached the session
+// is forgotten all the same and expires there on its own.
+func (b *Bridge) Logout(slug string) error {
+	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+	defer cancel()
+	_, err := b.e.Logout(ctx, slug)
+	return err
+}
+
+// syncTimeout bounds one synchronisation.
+const syncTimeout = 30 * time.Minute
+
+// Book is one book open for a synchronisation. Its calls block: make them
+// away from the screen's thread.
+type Book struct {
+	account *core.Account
+	email   string
+	release func()
+	ctx     context.Context
+	cancel  context.CancelFunc
+	once    sync.Once
+
+	mu   sync.Mutex
+	last string
+}
+
+// OpenBook resumes the stored session of a book. On failure, LastFailure
+// of the bridge tells its kind.
+func (b *Bridge) OpenBook(slug string) (*Book, error) {
+	ctx, cancel := context.WithTimeout(context.Background(), syncTimeout)
+	a, email, release, err := b.e.OpenBook(ctx, slug)
+	b.setLast(kind(err))
+	if err != nil {
+		cancel()
+		return nil, err
+	}
+	return &Book{account: a, email: email, release: release, ctx: ctx, cancel: cancel}, nil
+}
+
+// LastFailure is the kind of the last failure of OpenBook: "" when it
+// worked, else "network", "session" or "other".
+func (b *Bridge) LastFailure() string {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.last
+}
+
+func (b *Bridge) setLast(k string) {
+	b.mu.Lock()
+	b.last = k
+	b.mu.Unlock()
+}
+
+// Account is the address of the Proton account; empty if Proton did not
+// give it.
+func (bk *Book) Account() string { return bk.email }
+
+// List returns every contact with its version tag, as JSON:
+// [{"id","etag"}].
+func (bk *Book) List() (string, error) {
+	entries, err := bk.account.List(bk.ctx)
+	bk.setLast(kind(err))
+	if err != nil {
+		return "", err
+	}
+	type entry struct {
+		ID   string `json:"id"`
+		ETag string `json:"etag"`
+	}
+	out := make([]entry, 0, len(entries))
+	for _, e := range entries {
+		out = append(out, entry{ID: e.ID, ETag: e.ETag})
+	}
+	data, err := json.Marshal(out)
+	return string(data), err
+}
+
+// Get returns one contact as JSON: the fields of cardfields.Contact, with
+// "id" and "etag" beside them.
+func (bk *Book) Get(id string) (string, error) {
+	f, err := bk.account.Get(bk.ctx, id)
+	bk.setLast(kind(err))
+	if err != nil {
+		return "", err
+	}
+	data, err := json.Marshal(struct {
+		ID   string `json:"id"`
+		ETag string `json:"etag"`
+		cardfields.Contact
+	}{f.ID, f.ETag, cardfields.From(f.Card)})
+	return string(data), err
+}
+
+// LastFailure is the kind of the last failure of List or Get.
+func (bk *Book) LastFailure() string {
+	bk.mu.Lock()
+	defer bk.mu.Unlock()
+	return bk.last
+}
+
+func (bk *Book) setLast(k string) {
+	bk.mu.Lock()
+	bk.last = k
+	bk.mu.Unlock()
+}
+
+// Close ends the synchronisation; a call in progress then fails.
+func (bk *Book) Close() {
+	bk.once.Do(func() {
+		bk.cancel()
+		bk.release()
+	})
 }

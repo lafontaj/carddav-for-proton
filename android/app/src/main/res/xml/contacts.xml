@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- No editing schema: the Contacts application shows these contacts
+     without offering to edit them, as long as the account is read-only. -->
+<ContactsAccountType xmlns:android="http://schemas.android.com/apk/res/android" />

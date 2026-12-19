@@ -1,11 +1,35 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Pont de contacts pour Proton</string>
-    <string name="intro">Relie les contacts d’un compte Proton à ce téléphone. Cette première version ne fait que se connecter et compter les contacts : elle n’écrit rien dans le téléphone.</string>
+    <string name="intro">Relie les contacts de comptes Proton à ce téléphone, en lecture seule : ils paraissent dans l’application Contacts, et les modifications se font chez Proton.</string>
     <string name="sign_in">Se connecter à Proton</string>
     <string name="book_name">Proton</string>
     <string name="waiting">Connectez-vous sur la page de Proton dans le navigateur, puis revenez ici.</string>
-    <string name="signed_in">Connecté à %1$s.\n%2$d contacts peuvent être lus.</string>
+    <string name="signed_in">Connecté à %1$s. La synchronisation commence.</string>
     <string name="failed">Échec de la connexion : %1$s</string>
-    <string name="version">Version : %1$s</string>
+    <string name="permission_needed">L’application a besoin de l’accès aux contacts pour déposer les contacts Proton dans le téléphone.</string>
+    <string name="accounts_title">Comptes reliés</string>
+    <string name="no_accounts">Aucun compte pour l’instant : connectez-vous à Proton.</string>
+    <string name="sync_now">Synchroniser maintenant</string>
+    <string name="remove">Retirer</string>
+    <string name="remove_confirm">Retirer %1$s ? Ses contacts sont effacés de ce téléphone. Rien n’est supprimé chez Proton.</string>
+    <string name="status_never">Pas encore synchronisé.</string>
+    <string name="status_running">Synchronisation en cours…</string>
+    <string name="status_ok">Synchronisé le %1$s : %2$s (%3$d ajoutés, %4$d modifiés, %5$d retirés).</string>
+    <string name="status_unchanged">Synchronisé le %1$s : %2$s, aucun changement.</string>
+    <string name="status_failed">Échec le %1$s : %2$s</string>
+    <string name="fail_network">Proton est injoignable ; Android réessaiera plus tard.</string>
+    <string name="fail_session">La session n’est plus valable : reconnectez ce compte.</string>
+    <string name="fail_other">%1$s</string>
+    <string name="interval_title">Synchronisation automatique</string>
+    <string name="every_minutes">Toutes les %1$d minutes</string>
+    <plurals name="every_hours">
+        <item quantity="one">Toutes les heures</item>
+        <item quantity="other">Toutes les %1$d heures</item>
+    </plurals>
+    <plurals name="contacts">
+        <item quantity="one">%1$d contact</item>
+        <item quantity="other">%1$d contacts</item>
+    </plurals>
+    <string name="version">Version : %1$s (code %2$d, construite le %3$s) · cœur %4$s</string>
 </resources>

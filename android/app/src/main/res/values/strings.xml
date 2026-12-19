@@ -1,11 +1,35 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Contacts Bridge for Proton</string>
-    <string name="intro">Bridges the contacts of a Proton account to this phone. This first version only signs in and counts the contacts: it writes nothing on the phone.</string>
+    <string name="intro">Bridges the contacts of Proton accounts to this phone, read-only: they appear in the Contacts application, and changes are made at Proton.</string>
     <string name="sign_in">Sign in to Proton</string>
     <string name="book_name">Proton</string>
     <string name="waiting">Sign in on Proton\'s page in the browser, then come back here.</string>
-    <string name="signed_in">Signed in to %1$s.\n%2$d contacts can be read.</string>
+    <string name="signed_in">Signed in to %1$s. The synchronisation is starting.</string>
     <string name="failed">Sign-in failed: %1$s</string>
-    <string name="version">Version: %1$s</string>
+    <string name="permission_needed">The application needs access to the contacts to put the Proton contacts in the phone.</string>
+    <string name="accounts_title">Linked accounts</string>
+    <string name="no_accounts">No account yet: sign in to Proton.</string>
+    <string name="sync_now">Synchronise now</string>
+    <string name="remove">Remove</string>
+    <string name="remove_confirm">Remove %1$s? Its contacts are removed from this phone. Nothing is deleted at Proton.</string>
+    <string name="status_never">Not synchronised yet.</string>
+    <string name="status_running">Synchronising…</string>
+    <string name="status_ok">Synchronised %1$s: %2$s (%3$d added, %4$d changed, %5$d removed).</string>
+    <string name="status_unchanged">Synchronised %1$s: %2$s, no change.</string>
+    <string name="status_failed">Failed %1$s: %2$s</string>
+    <string name="fail_network">Proton cannot be reached; Android will try again later.</string>
+    <string name="fail_session">The session is no longer valid: sign in to this account again.</string>
+    <string name="fail_other">%1$s</string>
+    <string name="interval_title">Automatic synchronisation</string>
+    <string name="every_minutes">Every %1$d minutes</string>
+    <plurals name="every_hours">
+        <item quantity="one">Every hour</item>
+        <item quantity="other">Every %1$d hours</item>
+    </plurals>
+    <plurals name="contacts">
+        <item quantity="one">%1$d contact</item>
+        <item quantity="other">%1$d contacts</item>
+    </plurals>
+    <string name="version">Version: %1$s (code %2$d, built %3$s) · core %4$s</string>
 </resources>

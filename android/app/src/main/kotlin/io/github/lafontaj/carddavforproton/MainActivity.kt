@@ -1,31 +1,51 @@
 package io.github.lafontaj.carddavforproton
 
+import android.Manifest
+import android.accounts.Account
 import android.app.Activity
+import android.app.AlertDialog
 import android.content.Intent
+import android.content.SharedPreferences
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Bundle
+import android.text.format.DateUtils
+import android.view.View
+import android.widget.AdapterView
+import android.widget.ArrayAdapter
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.ScrollView
+import android.widget.Spinner
 import android.widget.TextView
-import io.github.lafontaj.mobile.Bridge
 import io.github.lafontaj.mobile.Login
 import io.github.lafontaj.mobile.Mobile
+import org.json.JSONArray
 import kotlin.concurrent.thread
 
-/** The first screen: sign in to Proton and count the contacts. */
+/**
+ * The screen: the Proton accounts linked to this phone, their last
+ * synchronisation, and how often Android synchronises them.
+ */
 class MainActivity : Activity() {
     private lateinit var status: TextView
     private lateinit var signIn: Button
+    private lateinit var accountsBox: LinearLayout
+    private var pad = 0
+
     // Set by the thread that waits, read by onResume on the screen's thread.
     @Volatile private var login: Login? = null
-    private val bridge by lazy { Bridge(filesDir.absolutePath, KeystoreSecrets(this)) }
+
+    private val bridge by lazy { Core.bridge(this) }
+
+    private val statusListener = SharedPreferences.OnSharedPreferenceChangeListener { _, _ ->
+        runOnUiThread { showAccounts() }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        Mobile.setLanguage("auto")
+        pad = (16 * resources.displayMetrics.density).toInt()
 
-        val pad = (16 * resources.displayMetrics.density).toInt()
         val layout = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(pad, pad, pad, pad)
@@ -33,12 +53,27 @@ class MainActivity : Activity() {
         layout.addView(TextView(this).apply { text = getString(R.string.intro) })
         signIn = Button(this).apply {
             text = getString(R.string.sign_in)
-            setOnClickListener { startSignIn() }
+            setOnClickListener { askPermissionThenSignIn() }
         }
         layout.addView(signIn)
-        status = TextView(this).apply { setPadding(0, pad, 0, pad) }
+        status = TextView(this).apply { setPadding(0, pad / 2, 0, pad / 2) }
         layout.addView(status)
-        layout.addView(TextView(this).apply { text = getString(R.string.version, Mobile.version()) })
+
+        layout.addView(heading(R.string.accounts_title))
+        accountsBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        layout.addView(accountsBox)
+
+        layout.addView(heading(R.string.interval_title))
+        layout.addView(intervalChoice())
+
+        layout.addView(TextView(this).apply {
+            val built = DateUtils.formatDateTime(
+                this@MainActivity, BuildConfig.BUILD_TIME,
+                DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_SHOW_TIME or DateUtils.FORMAT_ABBREV_MONTH
+            )
+            text = getString(R.string.version, BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE, built, Mobile.version())
+            setPadding(0, pad, 0, 0)
+        })
 
         val root = ScrollView(this).apply { addView(layout) }
         // Since Android 15 the screen runs under the status and navigation
@@ -52,6 +87,122 @@ class MainActivity : Activity() {
             insets
         }
         setContentView(root)
+
+        forgetUnattachedBooks()
+    }
+
+    private fun heading(res: Int) = TextView(this).apply {
+        text = getString(res)
+        textSize = 18f
+        setPadding(0, pad, 0, pad / 2)
+    }
+
+    private fun intervalChoice(): Spinner {
+        val values = Accounts.INTERVALS
+        val labels = values.map { m ->
+            if (m < 60) getString(R.string.every_minutes, m)
+            else resources.getQuantityString(R.plurals.every_hours, m / 60, m / 60)
+        }
+        return Spinner(this).apply {
+            adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item, labels)
+            setSelection(values.indexOf(Accounts.interval(this@MainActivity)).coerceAtLeast(0))
+            onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+                override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
+                    if (values[position] != Accounts.interval(this@MainActivity)) {
+                        Accounts.setInterval(this@MainActivity, values[position])
+                    }
+                }
+                override fun onNothingSelected(parent: AdapterView<*>?) {}
+            }
+        }
+    }
+
+    /** Lists the linked accounts with their last synchronisation. */
+    private fun showAccounts() {
+        accountsBox.removeAllViews()
+        val accounts = Accounts.all(this)
+        if (accounts.isEmpty()) {
+            accountsBox.addView(TextView(this).apply { text = getString(R.string.no_accounts) })
+            return
+        }
+        for (account in accounts) {
+            accountsBox.addView(TextView(this).apply {
+                text = account.name
+                textSize = 16f
+                setPadding(0, pad / 2, 0, 0)
+            })
+            accountsBox.addView(TextView(this).apply { text = describe(SyncStatus(this@MainActivity, account.name)) })
+            val buttons = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+            buttons.addView(Button(this).apply {
+                text = getString(R.string.sync_now)
+                setOnClickListener { Accounts.syncNow(account) }
+            })
+            buttons.addView(Button(this).apply {
+                text = getString(R.string.remove)
+                setOnClickListener { confirmRemove(account) }
+            })
+            accountsBox.addView(buttons)
+        }
+    }
+
+    private fun describe(s: SyncStatus): String {
+        if (s.running) return getString(R.string.status_running)
+        if (s.time == 0L) return getString(R.string.status_never)
+        val time = DateUtils.formatDateTime(
+            this, s.time, DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_SHOW_TIME or DateUtils.FORMAT_ABBREV_MONTH
+        )
+        return when (s.failure) {
+            "" -> if (s.added + s.changed + s.removed == 0) getString(
+                R.string.status_unchanged, time,
+                resources.getQuantityString(R.plurals.contacts, s.contacts, s.contacts)
+            ) else getString(
+                R.string.status_ok, time,
+                resources.getQuantityString(R.plurals.contacts, s.contacts, s.contacts),
+                s.added, s.changed, s.removed
+            )
+            Mobile.FailNetwork -> getString(R.string.status_failed, time, getString(R.string.fail_network))
+            Mobile.FailSession -> getString(R.string.status_failed, time, getString(R.string.fail_session))
+            else -> getString(R.string.status_failed, time, getString(R.string.fail_other, s.detail))
+        }
+    }
+
+    private fun confirmRemove(account: Account) {
+        AlertDialog.Builder(this)
+            .setMessage(getString(R.string.remove_confirm, account.name))
+            .setPositiveButton(R.string.remove) { _, _ ->
+                thread {
+                    Accounts.slug(this, account)?.let { slug ->
+                        try {
+                            bridge.logout(slug)
+                        } catch (_: Exception) {
+                            // The session expires at Proton on its own.
+                        }
+                    }
+                    Accounts.remove(this, account)
+                    runOnUiThread { showAccounts() }
+                }
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
+    }
+
+    private fun askPermissionThenSignIn() {
+        val needed = arrayOf(Manifest.permission.READ_CONTACTS, Manifest.permission.WRITE_CONTACTS)
+        if (needed.all { checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED }) {
+            startSignIn()
+        } else {
+            requestPermissions(needed, REQUEST_CONTACTS)
+        }
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode != REQUEST_CONTACTS) return
+        if (grantResults.isNotEmpty() && grantResults.all { it == PackageManager.PERMISSION_GRANTED }) {
+            startSignIn()
+        } else {
+            status.text = getString(R.string.permission_needed)
+        }
     }
 
     private fun startSignIn() {
@@ -59,13 +210,25 @@ class MainActivity : Activity() {
         status.text = getString(R.string.waiting)
         thread {
             try {
-                val l = bridge.startLogin("proton", getString(R.string.book_name))
+                val slug = Mobile.newSlug()
+                val l = bridge.startLogin(slug, getString(R.string.book_name))
                 login = l
                 runOnUiThread { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(l.url()))) }
                 val result = l.finish()
+                val name = result.account.ifEmpty { getString(R.string.book_name) }
+                val replaced = Accounts.attach(this, name, slug)
+                replaced?.let {
+                    try {
+                        bridge.logout(it)
+                    } catch (_: Exception) {
+                        // The previous session expires at Proton on its own.
+                    }
+                }
+                Accounts.all(this).firstOrNull { it.name == name }?.let { Accounts.syncNow(it) }
                 runOnUiThread {
-                    status.text = getString(R.string.signed_in, result.account, result.contacts)
+                    status.text = getString(R.string.signed_in, name)
                     signIn.isEnabled = true
+                    showAccounts()
                 }
             } catch (e: Exception) {
                 runOnUiThread {
@@ -78,16 +241,50 @@ class MainActivity : Activity() {
         }
     }
 
+    /**
+     * A book with no account left (a sign-in cut short, an account removed
+     * while the application was not running): close its session.
+     */
+    private fun forgetUnattachedBooks() {
+        thread {
+            try {
+                val attached = Accounts.all(this).mapNotNull { Accounts.slug(this, it) }.toSet()
+                val books = JSONArray(bridge.books())
+                for (i in 0 until books.length()) {
+                    val slug = books.getJSONObject(i).getString("slug")
+                    if (slug !in attached) {
+                        try {
+                            bridge.logout(slug)
+                        } catch (_: Exception) {
+                        }
+                    }
+                }
+            } catch (_: Exception) {
+            }
+        }
+    }
+
     // Since Android 15 an application in the background loses the network a
     // few seconds after the browser comes in front, so the wait could not
     // see the sign-in finish. Coming back, look at once.
     override fun onResume() {
         super.onResume()
         login?.poke()
+        SyncStatus.prefs(this).registerOnSharedPreferenceChangeListener(statusListener)
+        showAccounts()
+    }
+
+    override fun onPause() {
+        SyncStatus.prefs(this).unregisterOnSharedPreferenceChangeListener(statusListener)
+        super.onPause()
     }
 
     override fun onDestroy() {
         login?.cancel()
         super.onDestroy()
+    }
+
+    companion object {
+        private const val REQUEST_CONTACTS = 1
     }
 }

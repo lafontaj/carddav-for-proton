@@ -6,6 +6,7 @@ module github.com/lafontaj/carddav-for-proton/mobile
 go 1.27.5
 
 require (
+	github.com/ProtonMail/go-proton-api v0.0.0-20261211135803-5efde1c630f5
 	github.com/lafontaj/carddav-for-proton v0.0.0
 	golang.org/x/mobile v0.0.0-20261210021432-8278c22f72ca
 )
@@ -15,7 +16,6 @@ require (
 	github.com/ProtonMail/gluon v0.0.0-20260910132611-39e5c6ac84fe // indirect
 	github.com/ProtonMail/go-crypto v1.5.2-proton // indirect
 	github.com/ProtonMail/go-mime v0.0.0-20230322103455-7d82a3887f2f // indirect
-	github.com/ProtonMail/go-proton-api v0.0.0-20261211135803-5efde1c630f5 // indirect
 	github.com/ProtonMail/go-srp v0.0.7 // indirect
 	github.com/ProtonMail/gopenpgp/v2 v2.11.1-proton // indirect
 	github.com/PuerkitoBio/goquery v1.12.0 // indirect
