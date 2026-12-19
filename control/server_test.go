@@ -14,6 +14,7 @@ import (
 	"github.com/emersion/go-vcard"
 
 	"github.com/lafontaj/carddav-for-proton/engine"
+	"github.com/lafontaj/carddav-for-proton/version"
 )
 
 type fixture struct {
@@ -77,7 +78,7 @@ func TestStatusListsTheBooks(t *testing.T) {
 	if b := st.Books[0]; b.State != engine.BookPending || b.Account != "user1@example.com" {
 		t.Fatalf("%+v", b)
 	}
-	if st.Version != engine.AppVersion || st.TrashDays != engine.DefaultTrashDays {
+	if st.Version != version.String() || st.TrashDays != engine.DefaultTrashDays || st.Started.IsZero() {
 		t.Fatalf("%+v", st)
 	}
 	if len(st.Books) != 1 || st.Books[0].Slug != "home" || !st.Books[0].Writable {

@@ -16,6 +16,7 @@ import (
 	"github.com/lafontaj/carddav-for-proton/core"
 	"github.com/lafontaj/carddav-for-proton/i18n"
 	"github.com/lafontaj/carddav-for-proton/service"
+	"github.com/lafontaj/carddav-for-proton/version"
 )
 
 // liveBook is a book whose session is open.
@@ -53,6 +54,8 @@ const DefaultCheckEvery = 2 * time.Second
 // waiting for the first. A book whose session cannot be resumed is
 // reported and left out; the others are served.
 func (e *Engine) Serve(ctx context.Context) error {
+	e.logf("%s", i18n.T("starting carddav-for-proton %s", version.String()))
+
 	cfg, err := e.ensureConfig()
 	if err != nil {
 		return err

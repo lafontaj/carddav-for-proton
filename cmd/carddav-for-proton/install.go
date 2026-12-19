@@ -134,6 +134,10 @@ func (in *installer) State() ui.InstallState {
 		a, errA := fileHash(in.programPath())
 		b, errB := fileHash(in.self)
 		st.ProgramCurrent = errA == nil && errB == nil && bytes.Equal(a, b)
+		// The installed program words its own version.
+		if out, err := in.run(in.programPath(), "version"); err == nil {
+			st.ProgramVersion = out
+		}
 	}
 	if st.Service {
 		out, _ := in.run("systemctl", "--user", "is-active", unitName)
@@ -191,6 +195,13 @@ func (in *installer) InstallProgram() error {
 	}
 	if err := writeFile(in.programPath(), data, 0o755); err != nil {
 		return err
+	}
+	// The launchers show the icon copied when they were made: bring it
+	// up to date with this version.
+	if exists(in.autostartPath()) || exists(in.menuPath()) || exists(in.shortcutPath()) {
+		if err := in.installIcon(); err != nil {
+			return err
+		}
 	}
 	if exists(in.unitPath()) {
 		if out, _ := in.run("systemctl", "--user", "is-active", unitName); out == "active" {

@@ -33,6 +33,9 @@ func testInstaller(t *testing.T) (*installer, *[]string) {
 			if name == "loginctl" {
 				return "no", nil
 			}
+			if strings.HasSuffix(name, "/carddav-for-proton") {
+				return "0.1.0 (test)", nil
+			}
 			return "inactive", nil
 		},
 	}
@@ -76,7 +79,7 @@ func TestInstallProgram(t *testing.T) {
 		t.Fatal(err)
 	}
 	st := in.State()
-	if !st.ProgramInstalled || !st.ProgramCurrent {
+	if !st.ProgramInstalled || !st.ProgramCurrent || st.ProgramVersion != "0.1.0 (test)" {
 		t.Fatalf("%+v", st)
 	}
 	info, err := os.Stat(in.programPath())
@@ -160,5 +163,27 @@ func TestDesktopFiles(t *testing.T) {
 	}
 	if st := in.State(); st.Autostart || st.Menu || st.Desktop {
 		t.Fatalf("not removed: %+v", st)
+	}
+}
+
+// Installing a new version updates the icon the launchers show.
+func TestNewVersionUpdatesTheIcon(t *testing.T) {
+	in, _ := testInstaller(t)
+	if err := in.InstallProgram(); err != nil {
+		t.Fatal(err)
+	}
+	if err := in.SetMenu(true); err != nil {
+		t.Fatal(err)
+	}
+	in.icon = []byte("new png")
+	if err := os.WriteFile(in.self, []byte("program v3"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := in.InstallProgram(); err != nil {
+		t.Fatal(err)
+	}
+	got, _ := os.ReadFile(in.iconPath())
+	if string(got) != "new png" {
+		t.Fatalf("icon %q", got)
 	}
 }

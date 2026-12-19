@@ -12,6 +12,7 @@ import (
 
 	"github.com/lafontaj/carddav-for-proton/engine"
 	"github.com/lafontaj/carddav-for-proton/i18n"
+	"github.com/lafontaj/carddav-for-proton/version"
 )
 
 // LoginTimeout is how long a sign-in waits for the user.
@@ -124,7 +125,7 @@ func (s *Server) status(w http.ResponseWriter, _ *http.Request) {
 		return
 	}
 	states, _ := s.engine.BookStates()
-	st := Status{Version: engine.AppVersion, Note: s.engine.Note(), Listen: cfg.Listen, TrashDays: cfg.TrashKeepDays(), Books: []Book{}}
+	st := Status{Version: version.String(), Started: s.log.Started(), Note: s.engine.Note(), Listen: cfg.Listen, TrashDays: cfg.TrashKeepDays(), Books: []Book{}}
 	for _, b := range cfg.Books {
 		book := Book{Slug: b.Slug, Name: b.Name, Writable: b.Writable, Account: b.Account, State: engine.BookPending}
 		if bs, ok := states[b.Slug]; ok {

@@ -23,6 +23,7 @@ type LogBuffer struct {
 	size  int
 	lines []LogLine
 	next  int64
+	start time.Time
 }
 
 // NewLogBuffer keeps at most size lines.
@@ -30,8 +31,13 @@ func NewLogBuffer(size int) *LogBuffer {
 	if size <= 0 {
 		size = 1
 	}
-	return &LogBuffer{size: size, next: 1}
+	return &LogBuffer{size: size, next: 1, start: time.Now()}
 }
+
+// Started is when the buffer, and so the service holding it, started.
+// The window tells a restarted service, whose notes are numbered from 1
+// again, by this time.
+func (b *LogBuffer) Started() time.Time { return b.start }
 
 // Printf adds a note, with the same arguments as fmt.Printf.
 func (b *LogBuffer) Printf(format string, args ...any) {

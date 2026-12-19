@@ -24,6 +24,8 @@ type InstallState struct {
 	// ProgramCurrent is true when the installed program is the one
 	// running this window.
 	ProgramCurrent bool
+	// ProgramVersion is how the installed program words its version.
+	ProgramVersion string
 
 	// Service: systemd runs the service; ServiceActive: it runs now.
 	Service       bool
@@ -218,6 +220,7 @@ func (t *installTab) change(on bool, set func(bool) error) {
 			}
 			t.show(st)
 			t.w.forceRefresh()
+			t.w.readInstalled()
 		})
 	}()
 }
@@ -229,6 +232,7 @@ func (t *installTab) installProgram() {
 		st := t.in.State()
 		fyne.Do(func() {
 			t.show(st)
+			t.w.readInstalled()
 			if err != nil {
 				t.w.inform(i18n.T("Not installed"), err.Error())
 				return

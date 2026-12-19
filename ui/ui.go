@@ -26,6 +26,7 @@ import (
 	"github.com/lafontaj/carddav-for-proton/control"
 	"github.com/lafontaj/carddav-for-proton/engine"
 	"github.com/lafontaj/carddav-for-proton/i18n"
+	"github.com/lafontaj/carddav-for-proton/version"
 )
 
 // AppID names the application to the desktop.
@@ -80,6 +81,16 @@ type window struct {
 	install *installTab
 	startBt *widget.Button
 
+	// Versions of the components, in the State tab.
+	versionsTxt *widget.Label
+	versionWarn *widget.Label
+	restartBt   *widget.Button
+	upgradeBt   *widget.Button
+	serviceVer  string
+	started     time.Time // start of the service whose journal is shown
+	installed   InstallState
+	haveInstall bool
+
 	desk      desktop.App // nil when the desktop has no system tray
 	alertIcon bool
 
@@ -119,6 +130,7 @@ func Run(opts Options) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	go w.poll(ctx)
+	w.readInstalled()
 
 	if opts.Show != nil {
 		go func() {
@@ -184,8 +196,19 @@ func (w *window) build() {
 		w.app.Clipboard().SetContent(text)
 		w.inform(i18n.T("Copied"), i18n.T("The lines of the journal are in the clipboard."))
 	})
+	w.versionsTxt = widget.NewLabel("")
+	w.versionsTxt.Wrapping = fyne.TextWrapWord
+	w.versionWarn = widget.NewLabel("")
+	w.versionWarn.Wrapping = fyne.TextWrapWord
+	w.versionWarn.TextStyle = fyne.TextStyle{Bold: true}
+	w.restartBt = widget.NewButton(i18n.T("Restart the service"), w.restartService)
+	w.upgradeBt = widget.NewButton(i18n.T("Install this version"), w.installThisVersion)
+	w.versionWarn.Hide()
+	w.restartBt.Hide()
+	w.upgradeBt.Hide()
 	stateTab := container.NewBorder(
-		container.NewVBox(w.serviceTxt, widget.NewSeparator(),
+		container.NewVBox(w.serviceTxt, w.versionsTxt, w.versionWarn,
+			container.NewHBox(w.restartBt, w.upgradeBt), widget.NewSeparator(),
 			container.NewBorder(nil, nil, nil, copyLog, widget.NewLabel(i18n.T("Latest lines of the service's journal:")))),
 		nil, nil, nil, w.logScroll)
 
@@ -194,11 +217,12 @@ func (w *window) build() {
 	trashItem := container.NewTabItem(i18n.T("Trash"), w.trash.content())
 	tbItem := container.NewTabItem(i18n.T("Thunderbird"), w.tb.content())
 
+	stateItem := container.NewTabItem(i18n.T("State"), stateTab)
 	tabs := container.NewAppTabs(
 		container.NewTabItem(i18n.T("Books"), booksTab),
 		trashItem,
 		tbItem,
-		container.NewTabItem(i18n.T("State"), stateTab),
+		stateItem,
 	)
 	var installItem *container.TabItem
 	if w.opts.Installer != nil {
@@ -212,6 +236,8 @@ func (w *window) build() {
 			w.trash.reload()
 		case tbItem:
 			w.tb.reload()
+		case stateItem:
+			w.readInstalled()
 		case installItem:
 			if installItem != nil {
 				w.install.reload()
@@ -248,10 +274,21 @@ func (w *window) refresh(ctx context.Context) {
 		return
 	}
 
+	// A restarted service numbers its notes from 1 again: start over.
 	w.mu.Lock()
+	// A start time that appears after lines were read also means a new
+	// service: an older one did not give its start time.
+	restarted := !st.Started.Equal(w.started) && (!w.started.IsZero() || w.lastSeq > 0)
+	if restarted {
+		w.lastSeq = 0
+	}
+	w.started = st.Started
 	after := w.lastSeq
 	w.mu.Unlock()
 	lines, _ := w.opts.Client.Log(rctx, after)
+	if restarted {
+		lines = append([]control.LogLine{{Time: st.Started, Text: i18n.T("— service restarted —")}}, lines...)
+	}
 
 	fyne.Do(func() {
 		w.showStatus(st)
@@ -291,6 +328,8 @@ func (w *window) showNotRunning(notRunning bool) {
 	w.books.Add(widget.NewLabel(i18n.T("Waiting for the service…")))
 	w.books.Refresh()
 	w.serviceTxt.SetText(i18n.T("The service is not running."))
+	w.serviceVer = ""
+	w.showVersions()
 	w.mu.Lock()
 	w.lastKey = ""
 	w.mu.Unlock()
@@ -310,7 +349,9 @@ func (w *window) showStatus(st *control.Status) {
 	}
 	w.setAlert(alert)
 	w.addButton.Enable()
-	w.serviceTxt.SetText(i18n.T("The service is running (%s).\nThunderbird reaches it at http://%s/.", st.Version, st.Listen))
+	w.serviceTxt.SetText(i18n.T("The service is running. Thunderbird reaches it at http://%s/.", st.Listen))
+	w.serviceVer = st.Version
+	w.showVersions()
 	w.trash.setBooks(st.Books, st.TrashDays)
 	if w.install != nil {
 		w.install.setListen(st.Listen)
@@ -389,6 +430,107 @@ func (w *window) bookRow(b control.Book) fyne.CanvasObject {
 	return container.NewVBox(title, ident, state, write, container.NewHBox(reconnect, logout))
 }
 
+// readInstalled reads what is installed, outside the window's thread
+// since it runs programs, then shows the versions again.
+func (w *window) readInstalled() {
+	if w.opts.Installer == nil {
+		return
+	}
+	go func() {
+		st := w.opts.Installer.State()
+		fyne.Do(func() {
+			w.installed, w.haveInstall = st, true
+			w.showVersions()
+		})
+	}()
+}
+
+// showVersions shows the version of each component, and what to do when
+// they differ.
+func (w *window) showVersions() {
+	mine := version.String()
+	lines := []string{i18n.T("This window: %s", mine)}
+	if w.serviceVer != "" {
+		lines = append(lines, i18n.T("Service: %s", w.serviceVer))
+	} else {
+		lines = append(lines, i18n.T("Service: not running"))
+	}
+	if w.haveInstall {
+		switch {
+		case !w.installed.ProgramInstalled:
+			lines = append(lines, i18n.T("Installed program: not installed"))
+		case w.installed.ProgramVersion != "":
+			lines = append(lines, i18n.T("Installed program: %s", w.installed.ProgramVersion))
+		default:
+			lines = append(lines, i18n.T("Installed program: version unknown"))
+		}
+	}
+	w.versionsTxt.SetText(strings.Join(lines, "\n"))
+
+	var warns []string
+	serviceOther := w.serviceVer != "" && w.serviceVer != mine
+	installedOther := w.haveInstall && w.installed.ProgramInstalled && !w.installed.ProgramCurrent
+	if serviceOther {
+		warns = append(warns, i18n.T("The service runs another version than this window."))
+	}
+	if installedOther {
+		warns = append(warns, i18n.T("The installed program is another version than this window."))
+	}
+	if len(warns) == 0 {
+		w.versionWarn.Hide()
+	} else {
+		w.versionWarn.SetText(strings.Join(warns, "\n"))
+		w.versionWarn.Show()
+	}
+	if serviceOther && !installedOther && w.haveInstall && w.installed.Service {
+		w.restartBt.Show()
+	} else {
+		w.restartBt.Hide()
+	}
+	if installedOther {
+		w.upgradeBt.Show()
+	} else {
+		w.upgradeBt.Hide()
+	}
+}
+
+// restartService restarts the service under systemd, so that it runs the
+// installed program.
+func (w *window) restartService() {
+	w.restartBt.Disable()
+	go func() {
+		err := w.opts.Installer.RestartService()
+		fyne.Do(func() {
+			w.restartBt.Enable()
+			if err != nil {
+				w.inform(i18n.T("Not restarted"), err.Error())
+			}
+			w.forceRefresh()
+			w.readInstalled()
+		})
+	}()
+}
+
+// installThisVersion installs the program running this window; the
+// service, if systemd runs it, restarts with it.
+func (w *window) installThisVersion() {
+	w.upgradeBt.Disable()
+	go func() {
+		err := w.opts.Installer.InstallProgram()
+		fyne.Do(func() {
+			w.upgradeBt.Enable()
+			if err != nil {
+				w.inform(i18n.T("Not installed"), err.Error())
+			}
+			w.forceRefresh()
+			w.readInstalled()
+			if w.install != nil {
+				w.install.reload()
+			}
+		})
+	}()
+}
+
 // startService starts the service under systemd, or says how to.
 func (w *window) startService() {
 	w.startBt.Disable()
@@ -420,7 +562,9 @@ func (w *window) addLog(lines []control.LogLine) {
 	w.mu.Lock()
 	for _, l := range lines {
 		w.logLines = append(w.logLines, l.Time.Format("15:04:05")+"  "+l.Text)
-		w.lastSeq = l.Seq
+		if l.Seq > 0 {
+			w.lastSeq = l.Seq
+		}
 	}
 	if len(w.logLines) > maxLogLines {
 		w.logLines = w.logLines[len(w.logLines)-maxLogLines:]

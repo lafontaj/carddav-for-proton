@@ -41,8 +41,10 @@ type trashTab struct {
 func newTrashTab(w *window) *trashTab {
 	t := &trashTab{w: w, slugs: map[string]string{}, checked: map[string]bool{}}
 
-	t.book = widget.NewSelect(nil, func(string) { t.reload() })
-	t.book.PlaceHolder = i18n.T("Choose a book")
+	// Built directly with our text: NewSelect would first look up its
+	// own default text in Fyne's translations.
+	t.book = &widget.Select{PlaceHolder: i18n.T("Choose a book"), OnChanged: func(string) { t.reload() }}
+	t.book.ExtendBaseWidget(t.book)
 
 	t.list = container.NewVBox()
 	t.folder = widget.NewLabel("")

@@ -23,12 +23,13 @@ import (
 	"github.com/ProtonMail/go-proton-api"
 
 	"github.com/lafontaj/carddav-for-proton/i18n"
+	"github.com/lafontaj/carddav-for-proton/version"
 )
 
 // AppVersion is the identity sent to Proton. Proton admits third-party
 // clients in the external-drive family only; the name after it says which
 // tool is connecting.
-const AppVersion = "external-drive-carddav_for_proton@0.1.0-alpha"
+const AppVersion = "external-drive-carddav_for_proton@" + version.Number + "-alpha"
 
 // LocalUser is the user name Thunderbird gives the local service.
 const LocalUser = "carddav"

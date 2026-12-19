@@ -11,6 +11,7 @@
 //	carddav-for-proton write <book> on|off
 //	carddav-for-proton trash list|remove|empty|keep ...
 //	carddav-for-proton password change
+//	carddav-for-proton version
 //	carddav-for-proton logout <book>
 //
 // Without arguments, it opens the window, which drives the running
@@ -53,6 +54,7 @@ import (
 	"github.com/lafontaj/carddav-for-proton/engine"
 	"github.com/lafontaj/carddav-for-proton/i18n"
 	"github.com/lafontaj/carddav-for-proton/ui"
+	"github.com/lafontaj/carddav-for-proton/version"
 )
 
 func usage() {
@@ -70,6 +72,7 @@ func usage() {
   carddav-for-proton trash keep <days>                remove copies after days (0: never)
   carddav-for-proton password change                  replace the password Thunderbird uses
   carddav-for-proton logout <book>                    sign out and forget the book
+  carddav-for-proton version                          show the version of this program
 `))
 	os.Exit(2)
 }
@@ -128,6 +131,11 @@ func main() {
 			usage()
 		}
 		err = cmdLogout(e, args[0])
+	case "version":
+		if len(args) != 0 {
+			usage()
+		}
+		fmt.Println(version.String())
 	default:
 		usage()
 	}

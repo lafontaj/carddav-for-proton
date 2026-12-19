@@ -4,7 +4,11 @@ import "time"
 
 // Status describes the running service.
 type Status struct {
+	// Version identifies the program running the service, as
+	// version.String() words it.
 	Version string `json:"version"`
+	// Started is when the running service started.
+	Started time.Time `json:"started"`
 	// Note, when set, is what the service waits for, worded for the
 	// user.
 	Note      string `json:"note,omitempty"`
