@@ -47,7 +47,8 @@ and can be put back by importing it.
 ![Trash](docs/images/trash-en.png)
 
 The *State* tab: whether the service runs, the version of each part, and the
-latest lines of the service's journal.
+latest lines of the service's journal. Thunderbird's requests are left out of
+it, unless *Show Thunderbird's requests* is ticked.
 
 ![State](docs/images/state-en.png)
 

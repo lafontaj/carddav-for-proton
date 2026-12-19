@@ -470,6 +470,9 @@ msgstr "Nombre corto"
 msgid "Shortcut on the desktop"
 msgstr "Acceso directo en el escritorio"
 
+msgid "Show Thunderbird's requests"
+msgstr "Mostrar las solicitudes de Thunderbird"
+
 msgid "Show the icon in the system tray when the session opens"
 msgstr "Mostrar el icono en la bandeja del sistema al abrir la sesión"
 

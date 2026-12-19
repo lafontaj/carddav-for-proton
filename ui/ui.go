@@ -79,8 +79,8 @@ type window struct {
 	books          *fyne.Container
 	addButton      *widget.Button
 	serviceTxt     *widget.Label
-	logTxt         *widget.Label
-	logScroll      *container.Scroll
+	logList        *widget.List
+	showRequests   *widget.Check
 
 	tabs    *container.AppTabs
 	trash   *trashTab
@@ -101,11 +101,15 @@ type window struct {
 	desk      desktop.App // nil when the desktop has no system tray
 	alertIcon bool
 
-	mu       sync.Mutex
-	lastKey  string
-	lastSeq  int64
-	logLines []string
-	running  bool
+	mu      sync.Mutex
+	lastKey string
+	lastSeq int64
+	// logAll keeps every line of the journal; logUseful leaves out the
+	// lines of Thunderbird's requests ("http …"), which can be hundreds
+	// during an import. The window shows one or the other.
+	logAll    []string
+	logUseful []string
+	running   bool
 }
 
 // Run opens the window, or only the icon in the system tray, and
@@ -203,10 +207,8 @@ func (w *window) rebuild() {
 		w.tabs.SelectIndex(selected)
 	}
 	w.setTrayMenu()
-	w.mu.Lock()
-	text := strings.Join(w.logLines, "\n")
-	w.mu.Unlock()
-	w.logTxt.SetText(text)
+	w.logList.Refresh()
+	w.logList.ScrollToBottom()
 	w.forceRefresh()
 	w.readInstalled()
 	if w.install != nil {
@@ -250,13 +252,37 @@ func (w *window) build() {
 
 	w.serviceTxt = widget.NewLabel("")
 	w.serviceTxt.Wrapping = fyne.TextWrapWord
-	w.logTxt = widget.NewLabel("")
-	w.logTxt.TextStyle = fyne.TextStyle{Monospace: true}
-	w.logTxt.Selectable = true
-	w.logScroll = container.NewScroll(w.logTxt)
+	// A list draws only the lines on screen, and nothing while the
+	// window is hidden: a long journal costs nothing to keep up to date.
+	w.logList = widget.NewList(
+		func() int {
+			w.mu.Lock()
+			defer w.mu.Unlock()
+			return len(w.shownLog())
+		},
+		func() fyne.CanvasObject {
+			l := widget.NewLabel("")
+			l.TextStyle = fyne.TextStyle{Monospace: true}
+			l.Truncation = fyne.TextTruncateEllipsis
+			return l
+		},
+		func(id widget.ListItemID, o fyne.CanvasObject) {
+			w.mu.Lock()
+			lines := w.shownLog()
+			text := ""
+			if id < len(lines) {
+				text = lines[id]
+			}
+			w.mu.Unlock()
+			o.(*widget.Label).SetText(text)
+		})
+	w.showRequests = widget.NewCheck(i18n.T("Show Thunderbird's requests"), func(bool) {
+		w.logList.Refresh()
+		w.logList.ScrollToBottom()
+	})
 	copyLog := widget.NewButton(i18n.T("Copy the journal"), func() {
 		w.mu.Lock()
-		text := strings.Join(w.logLines, "\n")
+		text := strings.Join(w.shownLog(), "\n")
 		w.mu.Unlock()
 		w.app.Clipboard().SetContent(text)
 		w.inform(i18n.T("Copied"), i18n.T("The lines of the journal are in the clipboard."))
@@ -274,8 +300,8 @@ func (w *window) build() {
 	stateTab := container.NewBorder(
 		container.NewVBox(w.serviceTxt, w.versionsTxt, w.versionWarn,
 			container.NewHBox(w.restartBt, w.upgradeBt), widget.NewSeparator(),
-			container.NewBorder(nil, nil, nil, copyLog, widget.NewLabel(i18n.T("Latest lines of the service's journal:")))),
-		nil, nil, nil, w.logScroll)
+			container.NewBorder(nil, nil, nil, container.NewHBox(w.showRequests, copyLog), widget.NewLabel(i18n.T("Latest lines of the service's journal:")))),
+		nil, nil, nil, w.logList)
 
 	w.trash = newTrashTab(w)
 	w.tb = newThunderbirdTab(w)
@@ -677,19 +703,37 @@ func (w *window) addLog(lines []control.LogLine) {
 	}
 	w.mu.Lock()
 	for _, l := range lines {
-		w.logLines = append(w.logLines, l.Time.Format("15:04:05")+"  "+l.Text)
+		line := l.Time.Format("15:04:05") + "  " + l.Text
+		w.logAll = append(w.logAll, line)
+		if !strings.HasPrefix(l.Text, "http ") {
+			w.logUseful = append(w.logUseful, line)
+		}
 		if l.Seq > 0 {
 			w.lastSeq = l.Seq
 		}
 	}
-	if len(w.logLines) > maxLogLines {
-		w.logLines = w.logLines[len(w.logLines)-maxLogLines:]
-	}
-	text := strings.Join(w.logLines, "\n")
+	w.logAll = lastLines(w.logAll)
+	w.logUseful = lastLines(w.logUseful)
 	w.mu.Unlock()
 
-	w.logTxt.SetText(text)
-	w.logScroll.ScrollToBottom()
+	w.logList.Refresh()
+	w.logList.ScrollToBottom()
+}
+
+// lastLines keeps the last maxLogLines lines.
+func lastLines(lines []string) []string {
+	if len(lines) > maxLogLines {
+		return append([]string(nil), lines[len(lines)-maxLogLines:]...)
+	}
+	return lines
+}
+
+// shownLog returns the lines the window shows; w.mu is held.
+func (w *window) shownLog() []string {
+	if w.showRequests != nil && w.showRequests.Checked {
+		return w.logAll
+	}
+	return w.logUseful
 }
 
 // inform shows a message with a button worded by us.

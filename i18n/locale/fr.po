@@ -469,6 +469,9 @@ msgstr "Nom court"
 msgid "Shortcut on the desktop"
 msgstr "Raccourci sur le bureau"
 
+msgid "Show Thunderbird's requests"
+msgstr "Afficher les requêtes de Thunderbird"
+
 msgid "Show the icon in the system tray when the session opens"
 msgstr "Afficher l’icône dans la barre des tâches à l’ouverture de la session"
 

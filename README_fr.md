@@ -50,7 +50,8 @@ y est gardée, et peut être rétablie en l'important.
 ![Corbeille](docs/images/trash-fr.png)
 
 L'onglet *État* : si le service tourne, la version de chaque partie, et les
-dernières lignes du journal du service.
+dernières lignes du journal du service. Les requêtes de Thunderbird n'y
+figurent pas, sauf si *Afficher les requêtes de Thunderbird* est coché.
 
 ![État](docs/images/state-fr.png)
 

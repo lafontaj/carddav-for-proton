@@ -47,7 +47,7 @@ var tabs = []struct {
 	{"books", 470},
 	{"trash", 640},
 	{"thunderbird", 360},
-	{"state", 400},
+	{"state", 520},
 	{"settings", 790},
 }
 

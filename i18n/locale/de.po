@@ -470,6 +470,9 @@ msgstr "Kurzname"
 msgid "Shortcut on the desktop"
 msgstr "Verknüpfung auf dem Desktop"
 
+msgid "Show Thunderbird's requests"
+msgstr "Anfragen von Thunderbird anzeigen"
+
 msgid "Show the icon in the system tray when the session opens"
 msgstr "Das Symbol beim Öffnen der Sitzung im Systembereich anzeigen"
 

@@ -456,6 +456,9 @@ msgstr ""
 msgid "Shortcut on the desktop"
 msgstr ""
 
+msgid "Show Thunderbird's requests"
+msgstr ""
+
 msgid "Show the icon in the system tray when the session opens"
 msgstr ""
 
