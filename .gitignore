@@ -12,3 +12,11 @@ notes/
 
 # Go caches kept inside the project (GOMODCACHE, GOCACHE)
 /.outils/
+
+# Android build output; app/libs holds the Go part built by scripts/android.sh
+/android/.gradle/
+/android/.kotlin/
+/android/build/
+/android/app/build/
+/android/app/libs/
+/android/local.properties

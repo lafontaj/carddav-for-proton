@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Pont de contacts pour Proton</string>
+    <string name="intro">Relie les contacts d’un compte Proton à ce téléphone. Cette première version ne fait que se connecter et compter les contacts : elle n’écrit rien dans le téléphone.</string>
+    <string name="sign_in">Se connecter à Proton</string>
+    <string name="book_name">Proton</string>
+    <string name="waiting">Connectez-vous sur la page de Proton dans le navigateur, puis revenez ici.</string>
+    <string name="signed_in">Connecté à %1$s.\n%2$d contacts peuvent être lus.</string>
+    <string name="failed">Échec de la connexion : %1$s</string>
+    <string name="version">Version : %1$s</string>
+</resources>

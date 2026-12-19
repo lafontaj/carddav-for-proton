@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Contacts Bridge for Proton</string>
+    <string name="intro">Bridges the contacts of a Proton account to this phone. This first version only signs in and counts the contacts: it writes nothing on the phone.</string>
+    <string name="sign_in">Sign in to Proton</string>
+    <string name="book_name">Proton</string>
+    <string name="waiting">Sign in on Proton\'s page in the browser, then come back here.</string>
+    <string name="signed_in">Signed in to %1$s.\n%2$d contacts can be read.</string>
+    <string name="failed">Sign-in failed: %1$s</string>
+    <string name="version">Version: %1$s</string>
+</resources>
