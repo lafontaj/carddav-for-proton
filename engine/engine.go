@@ -172,6 +172,23 @@ func (e *Engine) SetTrashKeepDays(days int) error {
 	return nil
 }
 
+// SetLanguage chooses the language: a code of i18n.Languages, or
+// i18n.Auto for the language of the session. This process speaks it at
+// once; the running service, within seconds.
+func (e *Engine) SetLanguage(code string) error {
+	if !i18n.Known(code) {
+		return errors.New(i18n.T("%q is not a language of this program", code))
+	}
+	if err := e.update(func(cfg *Config) error {
+		cfg.Language = code
+		return nil
+	}); err != nil {
+		return err
+	}
+	i18n.SetLanguage(code)
+	return nil
+}
+
 // requireBook checks that the settings name this book.
 func (e *Engine) requireBook(slug string) error {
 	cfg, err := e.Config()

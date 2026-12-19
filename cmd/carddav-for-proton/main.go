@@ -78,6 +78,17 @@ func usage() {
 }
 
 func main() {
+	// Speak the language of the settings from the first word.
+	if e, err := newEngine(); err == nil {
+		if cfg, err := e.Config(); err == nil {
+			i18n.SetLanguage(cfg.Language)
+		} else {
+			i18n.SetLanguage(i18n.Auto)
+		}
+	} else {
+		i18n.SetLanguage(i18n.Auto)
+	}
+
 	if len(os.Args) < 2 || (len(os.Args) == 2 && os.Args[1] == "--tray") {
 		cmdWindow(len(os.Args) == 2)
 		return

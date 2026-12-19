@@ -268,7 +268,7 @@ func (in *installer) SetService(on bool) error {
 // StartService starts the service under systemd.
 func (in *installer) StartService() error {
 	if !exists(in.unitPath()) {
-		return errors.New(i18n.T("the service is not installed: tick it in the Installation tab"))
+		return errors.New(i18n.T("the service is not installed: tick it in the Settings tab"))
 	}
 	return in.systemctl("start", unitName)
 }
@@ -276,7 +276,7 @@ func (in *installer) StartService() error {
 // RestartService restarts the service under systemd.
 func (in *installer) RestartService() error {
 	if !exists(in.unitPath()) {
-		return errors.New(i18n.T("the service is not installed: tick it in the Installation tab"))
+		return errors.New(i18n.T("the service is not installed: tick it in the Settings tab"))
 	}
 	return in.systemctl("restart", unitName)
 }

@@ -76,6 +76,7 @@ type window struct {
 	logTxt     *widget.Label
 	logScroll  *container.Scroll
 
+	tabs    *container.AppTabs
 	trash   *trashTab
 	tb      *thunderbirdTab
 	install *installTab
@@ -110,9 +111,13 @@ func Run(opts Options) {
 	w.win.SetIcon(iconResource)
 	w.build()
 
-	// Fyne cannot tell the size of the screen: this size fits a
-	// 1024 × 600 screen, and the content scrolls when it needs more.
-	w.win.Resize(fyne.NewSize(820, 500))
+	// Open at the size of the fullest tab, so that every setting shows
+	// without scrolling; on a smaller screen the content scrolls.
+	wanted := float32(minHeight)
+	if w.install != nil {
+		wanted = w.install.inner.MinSize().Height + 150
+	}
+	w.win.Resize(fyne.NewSize(860, windowHeight(wanted, screenHeight())))
 	w.win.CenterOnScreen()
 
 	// With a system tray, closing the window hides it and the icon
@@ -120,9 +125,7 @@ func Run(opts Options) {
 	if desk, ok := a.(desktop.App); ok {
 		w.desk = desk
 		desk.SetSystemTrayIcon(iconResource)
-		desk.SetSystemTrayMenu(fyne.NewMenu(i18n.T("Proton contacts for Thunderbird"),
-			fyne.NewMenuItem(i18n.T("Open the window"), w.showWindow),
-		))
+		w.setTrayMenu()
 		desk.SetSystemTrayWindow(w.win)
 		w.win.SetCloseIntercept(func() { w.win.Hide() })
 	}
@@ -149,6 +152,57 @@ func Run(opts Options) {
 		w.win.Show()
 	}
 	a.Run()
+}
+
+// Heights of the window: never above maxHeight, nor below minHeight
+// when the screen allows it; fallbackHeight fits a 1024 × 600 screen
+// when the size of the screen cannot be read.
+const (
+	maxHeight      = 900
+	minHeight      = 520
+	fallbackHeight = 500
+)
+
+// setTrayMenu words the menu of the tray icon in the language in use.
+func (w *window) setTrayMenu() {
+	if w.desk == nil {
+		return
+	}
+	// Fyne adds a Quit entry on its own, but only on the first menu: when
+	// the menu is replaced, as on a change of language, its entry is
+	// left out. The menu therefore brings its own, in the language in
+	// use.
+	quit := fyne.NewMenuItem(i18n.T("Quit"), w.app.Quit)
+	quit.IsQuit = true
+	w.desk.SetSystemTrayMenu(fyne.NewMenu(i18n.T("Proton contacts for Thunderbird"),
+		fyne.NewMenuItem(i18n.T("Open the window"), w.showWindow),
+		fyne.NewMenuItemSeparator(),
+		quit,
+	))
+}
+
+// rebuild draws the window again in the language now in use, on the same
+// tab.
+func (w *window) rebuild() {
+	selected := 0
+	if w.tabs != nil {
+		selected = w.tabs.SelectedIndex()
+	}
+	w.win.SetTitle(i18n.T("Proton contacts for Thunderbird"))
+	w.build()
+	if selected < len(w.tabs.Items) {
+		w.tabs.SelectIndex(selected)
+	}
+	w.setTrayMenu()
+	w.mu.Lock()
+	text := strings.Join(w.logLines, "\n")
+	w.mu.Unlock()
+	w.logTxt.SetText(text)
+	w.forceRefresh()
+	w.readInstalled()
+	if w.install != nil {
+		w.install.reload()
+	}
 }
 
 func (w *window) showWindow() {
@@ -224,10 +278,11 @@ func (w *window) build() {
 		tbItem,
 		stateItem,
 	)
+	w.tabs = tabs
 	var installItem *container.TabItem
 	if w.opts.Installer != nil {
 		w.install = newInstallTab(w, w.opts.Installer)
-		installItem = container.NewTabItem(i18n.T("Installation"), w.install.content())
+		installItem = container.NewTabItem(i18n.T("Settings"), w.install.content())
 		tabs.Append(installItem)
 	}
 	tabs.OnSelected = func(item *container.TabItem) {
@@ -355,6 +410,7 @@ func (w *window) showStatus(st *control.Status) {
 	w.trash.setBooks(st.Books, st.TrashDays)
 	if w.install != nil {
 		w.install.setListen(st.Listen)
+		w.install.setLanguage(st.Language)
 	}
 
 	// Rebuild the rows only when something shown changed, so that a

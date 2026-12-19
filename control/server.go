@@ -69,6 +69,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /v1/thunderbird", s.thunderbird)
 	mux.HandleFunc("POST /v1/password", s.changePassword)
 	mux.HandleFunc("PUT /v1/listen", s.setListen)
+	mux.HandleFunc("PUT /v1/language", s.setLanguage)
 	mux.HandleFunc("GET /v1/log", s.logLines)
 	mux.HandleFunc("POST /v1/books/{slug}/writable", s.writable)
 	mux.HandleFunc("POST /v1/books/{slug}/logout", s.logout)
@@ -125,7 +126,11 @@ func (s *Server) status(w http.ResponseWriter, _ *http.Request) {
 		return
 	}
 	states, _ := s.engine.BookStates()
-	st := Status{Version: version.String(), Started: s.log.Started(), Note: s.engine.Note(), Listen: cfg.Listen, TrashDays: cfg.TrashKeepDays(), Books: []Book{}}
+	lang := cfg.Language
+	if lang == "" {
+		lang = i18n.Auto
+	}
+	st := Status{Version: version.String(), Started: s.log.Started(), Language: lang, Note: s.engine.Note(), Listen: cfg.Listen, TrashDays: cfg.TrashKeepDays(), Books: []Book{}}
 	for _, b := range cfg.Books {
 		book := Book{Slug: b.Slug, Name: b.Name, Writable: b.Writable, Account: b.Account, State: engine.BookPending}
 		if bs, ok := states[b.Slug]; ok {
@@ -156,6 +161,18 @@ func (s *Server) thunderbird(w http.ResponseWriter, _ *http.Request) {
 func (s *Server) changePassword(w http.ResponseWriter, _ *http.Request) {
 	if err := s.engine.ChangeLocalPassword(); err != nil {
 		writeError(w, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func (s *Server) setLanguage(w http.ResponseWriter, r *http.Request) {
+	var req LanguageRequest
+	if !readJSON(w, r, &req) {
+		return
+	}
+	if err := s.engine.SetLanguage(req.Language); err != nil {
+		badRequest(w, err.Error())
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)

@@ -35,6 +35,10 @@ type Config struct {
 	// keeps copies until the trash is emptied by hand. Unset means
 	// DefaultTrashDays.
 	TrashDays *int `json:"trash_days,omitempty"`
+	// Language is the language of the window, the journal and the
+	// command line: a two-letter code, or "auto" (or empty) for the
+	// language of the session.
+	Language string `json:"language,omitempty"`
 }
 
 // TrashKeepDays returns how many days copies are kept; 0 means forever.

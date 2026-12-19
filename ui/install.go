@@ -11,6 +11,7 @@ import (
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/container"
 	"fyne.io/fyne/v2/dialog"
+	"fyne.io/fyne/v2/theme"
 	"fyne.io/fyne/v2/widget"
 
 	"github.com/lafontaj/carddav-for-proton/i18n"
@@ -69,6 +70,10 @@ type installTab struct {
 	port       *widget.Entry
 	portShown  string
 	host       string
+	language   *widget.Select
+	langCodes  []string // language codes, in the order of the list
+	inner      *fyne.Container
+	scroll     *container.Scroll
 
 	// updating is true while the boxes are set from the state, so that
 	// their callbacks do nothing.
@@ -103,7 +108,73 @@ func newInstallTab(w *window, in Installer) *installTab {
 	})
 
 	t.port = widget.NewEntry()
+
+	// The list names each language in itself, so that anyone finds
+	// their own; Auto follows the session.
+	names := []string{i18n.T("Automatic (language of the session)")}
+	t.langCodes = []string{i18n.Auto}
+	for _, l := range i18n.Languages {
+		names = append(names, l.Name)
+		t.langCodes = append(t.langCodes, l.Code)
+	}
+	t.language = &widget.Select{Options: names, PlaceHolder: i18n.T("Language"), OnChanged: t.chooseLanguage}
+	t.language.ExtendBaseWidget(t.language)
 	return t
+}
+
+// languageBox gives the list the width of its longest name, so that the
+// choice shows whole; Fyne would otherwise size it to its placeholder.
+func (t *installTab) languageBox() fyne.CanvasObject {
+	var widest float32
+	size := theme.TextSize()
+	for _, name := range t.language.Options {
+		if w := fyne.MeasureText(name, size, fyne.TextStyle{}).Width; w > widest {
+			widest = w
+		}
+	}
+	// Room for the padding and the arrow of the list.
+	width := widest + 4*theme.Padding() + theme.IconInlineSize() + 16
+	return container.NewGridWrap(fyne.NewSize(width, t.language.MinSize().Height), t.language)
+}
+
+// setLanguage shows the language of the settings, as the service reports
+// it.
+func (t *installTab) setLanguage(code string) {
+	if code == "" {
+		code = i18n.Auto
+	}
+	for i, c := range t.langCodes {
+		if c == code && t.language.SelectedIndex() != i {
+			t.updating = true
+			t.language.SetSelectedIndex(i)
+			t.updating = false
+		}
+	}
+}
+
+// chooseLanguage saves the language, then draws the window again in it.
+func (t *installTab) chooseLanguage(string) {
+	if t.updating {
+		return
+	}
+	i := t.language.SelectedIndex()
+	if i < 0 || i >= len(t.langCodes) {
+		return
+	}
+	code := t.langCodes[i]
+	go func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+		defer cancel()
+		err := t.w.opts.Client.SetLanguage(ctx, code)
+		fyne.Do(func() {
+			if err != nil {
+				t.w.inform(i18n.T("Not changed"), err.Error())
+				return
+			}
+			i18n.SetLanguage(code)
+			t.w.rebuild()
+		})
+	}()
 }
 
 func (t *installTab) content() fyne.CanvasObject {
@@ -112,7 +183,10 @@ func (t *installTab) content() fyne.CanvasObject {
 	portHelp := widget.NewLabel(i18n.T("Each account of this computer needs its own port. The new port applies when the service restarts; Thunderbird's books must then be given the new location."))
 	portHelp.Wrapping = fyne.TextWrapWord
 
-	return container.NewVScroll(container.NewVBox(
+	t.inner = container.NewVBox(
+		widget.NewLabelWithStyle(i18n.T("Language"), fyne.TextAlignLeading, fyne.TextStyle{Bold: true}),
+		container.NewHBox(widget.NewLabel(i18n.T("Language of the window, the journal and the commands:")), t.languageBox()),
+		widget.NewSeparator(),
 		widget.NewLabelWithStyle(i18n.T("Program"), fyne.TextAlignLeading, fyne.TextStyle{Bold: true}),
 		t.program,
 		container.NewHBox(t.installBtn),
@@ -133,7 +207,9 @@ func (t *installTab) content() fyne.CanvasObject {
 			container.NewGridWrap(fyne.NewSize(90, t.port.MinSize().Height), t.port),
 			widget.NewButton(i18n.T("Apply"), t.applyPort)),
 		portHelp,
-	))
+	)
+	t.scroll = container.NewVScroll(t.inner)
+	return t.scroll
 }
 
 // reload reads the state; the state is read outside the window's thread,
@@ -189,6 +265,14 @@ func (t *installTab) show(st InstallState) {
 	} else {
 		t.lingerCmd.Enable()
 		t.lingerCopy.Enable()
+	}
+
+	// A wrapped label that grows by a line does not make room for it on
+	// its own: the tab is laid out again, or the next row covers the new
+	// line.
+	if t.inner != nil {
+		t.inner.Refresh()
+		t.scroll.Refresh()
 	}
 }
 

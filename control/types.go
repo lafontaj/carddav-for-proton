@@ -9,6 +9,9 @@ type Status struct {
 	Version string `json:"version"`
 	// Started is when the running service started.
 	Started time.Time `json:"started"`
+	// Language is the language chosen in the settings: a two-letter
+	// code, or "auto".
+	Language string `json:"language"`
 	// Note, when set, is what the service waits for, worded for the
 	// user.
 	Note      string `json:"note,omitempty"`
@@ -125,4 +128,9 @@ type LoginStatus struct {
 // start.
 type ListenRequest struct {
 	Listen string `json:"listen"`
+}
+
+// LanguageRequest chooses the language: a two-letter code, or "auto".
+type LanguageRequest struct {
+	Language string `json:"language"`
 }

@@ -109,6 +109,11 @@ func (c *Client) ChangePassword(ctx context.Context) error {
 	return c.do(ctx, http.MethodPost, "/v1/password", nil, nil)
 }
 
+// SetLanguage chooses the language: a two-letter code, or "auto".
+func (c *Client) SetLanguage(ctx context.Context, code string) error {
+	return c.do(ctx, http.MethodPut, "/v1/language", LanguageRequest{Language: code}, nil)
+}
+
 // SetListen changes the address of the service, used from its next
 // start.
 func (c *Client) SetListen(ctx context.Context, listen string) error {

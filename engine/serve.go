@@ -60,6 +60,7 @@ func (e *Engine) Serve(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
+	i18n.SetLanguage(cfg.Language)
 
 	// Started before the session opens (systemd's linger), the service
 	// waits for the keyring to be unlocked rather than stopping.
@@ -343,6 +344,7 @@ func (r *reloader) takeResults(inSettings map[string]bool) (map[string]*liveBook
 // closes those of removed books, and hands the result to the backend.
 func (r *reloader) apply(ctx context.Context, cfg *Config) {
 	e := r.e
+	i18n.SetLanguage(cfg.Language)
 	if cfg.Listen != r.listen {
 		e.logf("%s", i18n.T("the listening address changed to %s; restart the service for it to take effect", cfg.Listen))
 	}

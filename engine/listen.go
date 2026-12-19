@@ -84,5 +84,5 @@ func (e *Engine) SetListen(addr string) error {
 
 // listenError words the failure to listen, with what to do.
 func listenError(addr string, err error) error {
-	return fmt.Errorf("%s: %w", i18n.T("cannot listen on %s; if another account of this computer uses this port, choose another one in the Installation tab", addr), err)
+	return fmt.Errorf("%s: %w", i18n.T("cannot listen on %s; if another account of this computer uses this port, choose another one in the Settings tab", addr), err)
 }

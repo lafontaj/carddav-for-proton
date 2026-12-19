@@ -9,6 +9,7 @@ require (
 	github.com/ProtonMail/gopenpgp/v2 v2.11.1-proton
 	github.com/emersion/go-vcard v0.0.0-20241024213814-c9703dde27ff
 	github.com/emersion/go-webdav v0.8.1
+	github.com/leonelquinteros/gotext v1.8.0
 	github.com/zalando/go-keyring v0.2.9
 	golang.org/x/term v0.49.0
 )
