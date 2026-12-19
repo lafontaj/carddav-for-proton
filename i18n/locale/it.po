@@ -571,6 +571,13 @@ msgstr ""
 msgid "The service is not running."
 msgstr "Il servizio non è in esecuzione."
 
+msgid ""
+"The service is not set to run in the background. Tick it in the Settings tab, or start it in a terminal with:\n"
+"%s"
+msgstr ""
+"Il servizio non è impostato per funzionare in background. Selezionatelo nella scheda Impostazioni, oppure avviatelo in un terminale con:\n"
+"%s"
+
 msgid "The service is running (%s), on http://%s/."
 msgstr "Il servizio è in esecuzione (%s), su http://%s/."
 
@@ -600,6 +607,9 @@ msgstr "Il cestino di questa rubrica è vuoto."
 
 msgid "The user name is in the clipboard."
 msgstr "Il nome utente è negli appunti."
+
+msgid "This program is not installed yet. Install this version puts it in place with its service; you can then add your books."
+msgstr "Questo programma non è ancora installato. «Installa questa versione» lo installa con il suo servizio; potrete poi aggiungere le vostre rubriche."
 
 msgid "This window: %s"
 msgstr "Questa finestra: %s"

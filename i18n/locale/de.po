@@ -571,6 +571,13 @@ msgstr ""
 msgid "The service is not running."
 msgstr "Der Dienst läuft nicht."
 
+msgid ""
+"The service is not set to run in the background. Tick it in the Settings tab, or start it in a terminal with:\n"
+"%s"
+msgstr ""
+"Der Dienst ist nicht für den Betrieb im Hintergrund eingerichtet. Aktivieren Sie ihn im Reiter Einstellungen, oder starten Sie ihn in einem Terminal mit:\n"
+"%s"
+
 msgid "The service is running (%s), on http://%s/."
 msgstr "Der Dienst läuft (%s), unter http://%s/."
 
@@ -600,6 +607,9 @@ msgstr "Der Papierkorb dieses Adressbuchs ist leer."
 
 msgid "The user name is in the clipboard."
 msgstr "Der Benutzername ist in der Zwischenablage."
+
+msgid "This program is not installed yet. Install this version puts it in place with its service; you can then add your books."
+msgstr "Dieses Programm ist noch nicht installiert. „Diese Version installieren“ richtet es mit seinem Dienst ein; danach können Sie Ihre Adressbücher hinzufügen."
 
 msgid "This window: %s"
 msgstr "Dieses Fenster: %s"

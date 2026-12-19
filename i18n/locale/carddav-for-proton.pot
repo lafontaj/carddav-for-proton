@@ -547,6 +547,11 @@ msgstr ""
 msgid "The service is not running."
 msgstr ""
 
+msgid ""
+"The service is not set to run in the background. Tick it in the Settings tab, or start it in a terminal with:\n"
+"%s"
+msgstr ""
+
 msgid "The service is running (%s), on http://%s/."
 msgstr ""
 
@@ -575,6 +580,9 @@ msgid "The trash of this book is empty."
 msgstr ""
 
 msgid "The user name is in the clipboard."
+msgstr ""
+
+msgid "This program is not installed yet. Install this version puts it in place with its service; you can then add your books."
 msgstr ""
 
 msgid "This window: %s"

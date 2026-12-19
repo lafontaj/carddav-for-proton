@@ -153,9 +153,12 @@ Lancez le programme que vous venez de télécharger ou de construire :
 
 (ou `./carddav-for-proton` pour un programme que vous avez construit).
 
-Dans l'onglet *Réglages*, cliquez sur *Installer cette version*. Le programme
-est copié dans `~/.local/bin/carddav-for-proton`, et le service est installé
-et démarré. Le même onglet active ou désactive :
+La fenêtre indique que le programme n'est pas encore installé : cliquez sur
+*Installer cette version*, dans le bandeau de la fenêtre ou dans l'onglet
+*Réglages*. Le programme est copié dans `~/.local/bin/carddav-for-proton`, le
+service est installé et démarré, et l'icône à l'ouverture de session et
+l'entrée du menu sont mises en place. L'onglet *Réglages* active ou désactive
+ensuite chacun d'eux :
 
 - le service en arrière-plan, lancé par systemd ;
 - l'icône dans la barre des tâches à l'ouverture de la session ;

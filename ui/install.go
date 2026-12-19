@@ -309,10 +309,30 @@ func (t *installTab) change(on bool, set func(bool) error) {
 	}()
 }
 
+// installAndSetUp installs the program running this window. On a first
+// installation it also turns on what a new user expects: the service
+// under systemd, the icon at login and the menu entry. The desktop
+// shortcut stays off; each can be changed afterwards in Settings.
+func installAndSetUp(in Installer) error {
+	first := !in.State().ProgramInstalled
+	if err := in.InstallProgram(); err != nil {
+		return err
+	}
+	if !first {
+		return nil
+	}
+	for _, turnOn := range []func(bool) error{in.SetService, in.SetAutostart, in.SetMenu} {
+		if err := turnOn(true); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 func (t *installTab) installProgram() {
 	t.installBtn.Disable()
 	go func() {
-		err := t.in.InstallProgram()
+		err := installAndSetUp(t.in)
 		st := t.in.State()
 		fyne.Do(func() {
 			t.show(st)

@@ -145,9 +145,11 @@ Run the program you have just downloaded or built:
 
 (or `./carddav-for-proton` for a program you built).
 
-In the *Settings* tab, click *Install this version*. The program is copied to
-`~/.local/bin/carddav-for-proton`, and the service is installed and started.
-The same tab turns on or off:
+The window says that the program is not installed yet: click *Install this
+version*, in the window's banner or in the *Settings* tab. The program is
+copied to `~/.local/bin/carddav-for-proton`, the service is installed and
+started, and the icon at login and the menu entry are put in place. The
+*Settings* tab then turns each of these on or off:
 
 - the service in the background, started by systemd;
 - the icon in the system tray when the session opens;

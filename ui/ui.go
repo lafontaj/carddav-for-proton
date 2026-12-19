@@ -71,13 +71,16 @@ type window struct {
 	app  fyne.App
 	win  fyne.Window
 
-	banner     *widget.Label
-	bannerBox  *fyne.Container
-	books      *fyne.Container
-	addButton  *widget.Button
-	serviceTxt *widget.Label
-	logTxt     *widget.Label
-	logScroll  *container.Scroll
+	banner *widget.Label
+	// firstInstallBt installs the program from the banner, when it is
+	// not installed yet.
+	firstInstallBt *widget.Button
+	bannerBox      *fyne.Container
+	books          *fyne.Container
+	addButton      *widget.Button
+	serviceTxt     *widget.Label
+	logTxt         *widget.Label
+	logScroll      *container.Scroll
 
 	tabs    *container.AppTabs
 	trash   *trashTab
@@ -235,7 +238,9 @@ func (w *window) build() {
 	w.banner.Wrapping = fyne.TextWrapWord
 	w.startBt = widget.NewButton(i18n.T("Start the service"), w.startService)
 	w.startBt.Hide()
-	w.bannerBox = container.NewVBox(w.banner, container.NewHBox(w.startBt), widget.NewSeparator())
+	w.firstInstallBt = widget.NewButton(i18n.T("Install this version"), w.installFirst)
+	w.firstInstallBt.Hide()
+	w.bannerBox = container.NewVBox(w.banner, container.NewHBox(w.startBt, w.firstInstallBt), widget.NewSeparator())
 	w.bannerBox.Hide()
 
 	w.books = container.NewVBox()
@@ -376,14 +381,11 @@ func (w *window) showNotRunning(notRunning bool) {
 	if !notRunning {
 		w.bannerBox.Hide()
 		w.startBt.Hide()
+		w.firstInstallBt.Hide()
 		return
 	}
 	w.setAlert(true)
-	if w.opts.Installer != nil {
-		w.startBt.Show()
-	}
-	w.banner.SetText(i18n.T("The service is not running, so Thunderbird cannot reach the contacts and nothing can be changed here. Start it in a terminal with:\n%s", w.opts.StartCommand))
-	w.bannerBox.Show()
+	w.showStoppedBanner()
 	w.addButton.Disable()
 	w.books.Objects = nil
 	w.books.Add(widget.NewLabel(i18n.T("Waiting for the service…")))
@@ -394,6 +396,52 @@ func (w *window) showNotRunning(notRunning bool) {
 	w.mu.Lock()
 	w.lastKey = ""
 	w.mu.Unlock()
+}
+
+// showStoppedBanner says what to do while the service does not run:
+// install the program, start the service, or turn it on in Settings.
+// The command shown always names the installed program, never the file
+// that runs this window, which may be a download.
+func (w *window) showStoppedBanner() {
+	w.startBt.Hide()
+	w.firstInstallBt.Hide()
+	switch {
+	case w.opts.Installer != nil && !w.haveInstall:
+		// What is installed is being read: the banner comes with it,
+		// rather than a first one that would be replaced at once.
+		return
+	case w.opts.Installer == nil:
+		w.banner.SetText(i18n.T("The service is not running, so Thunderbird cannot reach the contacts and nothing can be changed here. Start it in a terminal with:\n%s", w.opts.StartCommand))
+	case !w.installed.ProgramInstalled:
+		w.banner.SetText(i18n.T("This program is not installed yet. Install this version puts it in place with its service; you can then add your books."))
+		w.firstInstallBt.Show()
+	case !w.installed.Service:
+		w.banner.SetText(i18n.T("The service is not set to run in the background. Tick it in the Settings tab, or start it in a terminal with:\n%s", w.installed.ProgramPath+" serve"))
+	default:
+		w.banner.SetText(i18n.T("The service is not running, so Thunderbird cannot reach the contacts and nothing can be changed here. Start it in a terminal with:\n%s", w.installed.ProgramPath+" serve"))
+		w.startBt.Show()
+	}
+	w.bannerBox.Show()
+}
+
+// installFirst installs the program from the banner, as the Settings
+// tab would, and sets up the service, the icon and the menu entry.
+func (w *window) installFirst() {
+	w.firstInstallBt.Disable()
+	go func() {
+		err := installAndSetUp(w.opts.Installer)
+		fyne.Do(func() {
+			w.firstInstallBt.Enable()
+			if err != nil {
+				w.inform(i18n.T("Not installed"), err.Error())
+			}
+			w.readInstalled()
+			if w.install != nil {
+				w.install.reload()
+			}
+			w.forceRefresh()
+		})
+	}()
 }
 
 func (w *window) showStatus(st *control.Status) {
@@ -503,6 +551,12 @@ func (w *window) readInstalled() {
 		fyne.Do(func() {
 			w.installed, w.haveInstall = st, true
 			w.showVersions()
+			w.mu.Lock()
+			running := w.running
+			w.mu.Unlock()
+			if !running {
+				w.showStoppedBanner()
+			}
 		})
 	}()
 }
