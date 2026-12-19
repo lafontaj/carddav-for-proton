@@ -17,17 +17,29 @@ import android.provider.ContactsContract.CommonDataKinds.Website
 import android.provider.ContactsContract.Data
 import android.provider.ContactsContract.RawContacts
 import io.github.lafontaj.mobile.Book
+import io.github.lafontaj.mobile.Mobile
 import org.json.JSONArray
 import org.json.JSONObject
 
 /**
- * Writes the contacts of one account into the phone's contacts. Each raw
- * contact keeps the Proton identifier in SOURCE_ID and the version tag in
- * SYNC1, so that a synchronisation only fetches what changed.
+ * Synchronises the contacts of one account. Each raw contact keeps the
+ * Proton identifier in SOURCE_ID and the version tag in SYNC1.
+ *
+ * A pass first sends the changes made on the phone (created, changed,
+ * deleted), then brings in those made at Proton, fetching only the
+ * contacts whose version changed.
  */
 class ContactsWriter(private val account: Account, private val provider: ContentProviderClient) {
 
-    data class Counts(val total: Int, val added: Int, val changed: Int, val removed: Int)
+    data class Counts(
+        val total: Int, val added: Int, val changed: Int, val removed: Int,
+        val sent: Int, val conflicts: Int, val held: Int,
+    )
+
+    /** What the user decided about deletions, and the limit above which they are held. */
+    class Deletions(val limit: Int, val confirmed: Boolean, val restore: Boolean)
+
+    private class Sent(val sent: Int, val conflicts: Int, val held: Int, val keepDeleted: Set<String>)
 
     private class Local(val id: Long, val etag: String?, val dirty: Boolean, val deleted: Boolean)
 
@@ -40,7 +52,99 @@ class ContactsWriter(private val account: Account, private val provider: Content
     private val rawUri = asSyncAdapter(RawContacts.CONTENT_URI)
     private val dataUri = asSyncAdapter(Data.CONTENT_URI)
 
-    fun sync(book: Book): Counts {
+    fun sync(book: Book, deletions: Deletions): Counts {
+        val up = send(book, deletions)
+        val down = receive(book, up.keepDeleted)
+        return down.copy(sent = up.sent, conflicts = up.conflicts, held = up.held)
+    }
+
+    /** Sends the changes made on the phone to Proton. */
+    private fun send(book: Book, deletions: Deletions): Sent {
+        var sent = 0
+        var conflicts = 0
+        val created = ArrayList<Long>()
+        val changed = ArrayList<Pair<Long, Local>>()
+        val deleted = ArrayList<Pair<String, Long>>()
+        val sources = HashMap<Long, String>()
+
+        provider.query(
+            rawUri,
+            arrayOf(RawContacts._ID, RawContacts.SOURCE_ID, RawContacts.SYNC1, RawContacts.DIRTY, RawContacts.DELETED),
+            "${RawContacts.ACCOUNT_NAME}=? AND ${RawContacts.ACCOUNT_TYPE}=? AND " +
+                "(${RawContacts.DIRTY}=1 OR ${RawContacts.DELETED}=1)",
+            arrayOf(account.name, account.type), null
+        )?.use { c ->
+            while (c.moveToNext()) {
+                val id = c.getLong(0)
+                val source = c.getString(1)
+                val row = Local(id, c.getString(2), c.getInt(3) != 0, c.getInt(4) != 0)
+                when {
+                    row.deleted && source == null -> provider.delete(itemUri(rawUri, id), null, null)
+                    row.deleted -> deleted.add(source!! to id)
+                    source == null -> created.add(id)
+                    else -> {
+                        sources[id] = source
+                        changed.add(id to row)
+                    }
+                }
+            }
+        }
+
+        for (id in created) {
+            val contact = read(id)
+            // A contact being typed may have no field yet: next pass.
+            if (contact.length() == 0) continue
+            val entry = JSONObject(book.create(contact.toString()))
+            provider.update(
+                itemUri(rawUri, id),
+                android.content.ContentValues().apply {
+                    put(RawContacts.SOURCE_ID, entry.getString("id"))
+                    put(RawContacts.SYNC1, entry.getString("etag"))
+                    put(RawContacts.DIRTY, 0)
+                }, null, null
+            )
+            sent++
+        }
+
+        for ((id, row) in changed) {
+            try {
+                val entry = JSONObject(book.update(sources.getValue(id), row.etag ?: "", read(id).toString()))
+                provider.update(
+                    itemUri(rawUri, id),
+                    android.content.ContentValues().apply {
+                        put(RawContacts.SYNC1, entry.getString("etag"))
+                        put(RawContacts.DIRTY, 0)
+                    }, null, null
+                )
+                sent++
+            } catch (e: Exception) {
+                // Changed at Proton too: Proton's version wins and is
+                // brought in below; the phone's version is in the trash.
+                if (book.lastFailure() != Mobile.FailConflict) throw e
+                conflicts++
+            }
+        }
+
+        val keep = HashSet<String>()
+        when {
+            deletions.restore -> {
+                // Brought back below, as Proton has them.
+            }
+            deleted.size > deletions.limit && !deletions.confirmed -> {
+                deleted.forEach { keep.add(it.first) }
+                return Sent(sent, conflicts, deleted.size, keep)
+            }
+            else -> for ((source, id) in deleted) {
+                book.delete(source)
+                provider.delete(itemUri(rawUri, id), null, null)
+                sent++
+            }
+        }
+        return Sent(sent, conflicts, 0, keep)
+    }
+
+    /** Brings in the changes made at Proton. keepDeleted are deletions held back. */
+    private fun receive(book: Book, keepDeleted: Set<String>): Counts {
         val remote = LinkedHashMap<String, String>()
         val list = JSONArray(book.list())
         for (i in 0 until list.length()) {
@@ -49,7 +153,6 @@ class ContactsWriter(private val account: Account, private val provider: Content
         }
 
         val local = HashMap<String, Local>()
-        val orphans = ArrayList<Long>()
         provider.query(
             rawUri,
             arrayOf(RawContacts._ID, RawContacts.SOURCE_ID, RawContacts.SYNC1, RawContacts.DIRTY, RawContacts.DELETED),
@@ -59,7 +162,7 @@ class ContactsWriter(private val account: Account, private val provider: Content
             while (c.moveToNext()) {
                 val source = c.getString(1)
                 val row = Local(c.getLong(0), c.getString(2), c.getInt(3) != 0, c.getInt(4) != 0)
-                if (source == null) orphans.add(row.id) else local[source] = row
+                if (source != null) local[source] = row
             }
         }
 
@@ -68,10 +171,7 @@ class ContactsWriter(private val account: Account, private val provider: Content
         var changed = 0
         var removed = 0
 
-        // Gone at Proton, or added on the phone: removed from the phone.
-        for (id in orphans) {
-            ops.add(ContentProviderOperation.newDelete(itemUri(rawUri, id)).build())
-        }
+        // Gone at Proton: removed from the phone.
         for ((source, row) in local) {
             if (source !in remote) {
                 ops.add(ContentProviderOperation.newDelete(itemUri(rawUri, row.id)).build())
@@ -82,7 +182,8 @@ class ContactsWriter(private val account: Account, private val provider: Content
 
         for ((id, etag) in remote) {
             val row = local[id]
-            // A contact changed or deleted on the phone is put back as Proton has it.
+            if (id in keepDeleted) continue
+            // A contact the phone could not send is put back as Proton has it.
             if (row != null && row.etag == etag && !row.dirty && !row.deleted) continue
             val contact = JSONObject(book.get(id))
             if (row == null || row.deleted) {
@@ -117,7 +218,7 @@ class ContactsWriter(private val account: Account, private val provider: Content
         }
         flush(ops)
 
-        return Counts(remote.size, added, changed, removed)
+        return Counts(remote.size, added, changed, removed, 0, 0, 0)
     }
 
     private fun flush(ops: ArrayList<ContentProviderOperation>) {
@@ -194,6 +295,110 @@ class ContactsWriter(private val account: Account, private val provider: Content
             row(Event.CONTENT_ITEM_TYPE, Event.START_DATE to it, Event.TYPE to Event.TYPE_BIRTHDAY)
         }
         c.optJSONArray("urls")?.forEachString { row(Website.CONTENT_ITEM_TYPE, Website.URL to it, Website.TYPE to Website.TYPE_OTHER) }
+    }
+
+    /** Reads a raw contact back into the fields the Go part expects. */
+    private fun read(rawId: Long): JSONObject {
+        val out = JSONObject()
+        val phones = JSONArray()
+        val emails = JSONArray()
+        val addresses = JSONArray()
+        val nicknames = JSONArray()
+        val urls = JSONArray()
+        val notes = ArrayList<String>()
+        provider.query(
+            dataUri, null, "${Data.RAW_CONTACT_ID}=?", arrayOf(rawId.toString()), null
+        )?.use { c ->
+            fun col(name: String): String = c.getColumnIndex(name).let { if (it < 0) "" else c.getString(it) ?: "" }
+            fun int(name: String): Int = c.getColumnIndex(name).let { if (it < 0 || c.isNull(it)) 0 else c.getInt(it) }
+            while (c.moveToNext()) {
+                when (col(Data.MIMETYPE)) {
+                    StructuredName.CONTENT_ITEM_TYPE -> out.put("name", JSONObject().apply {
+                        putText("formatted", col(StructuredName.DISPLAY_NAME))
+                        putText("given", col(StructuredName.GIVEN_NAME))
+                        putText("family", col(StructuredName.FAMILY_NAME))
+                        putText("middle", col(StructuredName.MIDDLE_NAME))
+                        putText("prefix", col(StructuredName.PREFIX))
+                        putText("suffix", col(StructuredName.SUFFIX))
+                    })
+                    Nickname.CONTENT_ITEM_TYPE -> col(Nickname.NAME).takeIf { it.isNotBlank() }?.let { nicknames.put(it.trim()) }
+                    Phone.CONTENT_ITEM_TYPE -> col(Phone.NUMBER).takeIf { it.isNotBlank() }?.let { v ->
+                        val (kind, label) = phoneKind(int(Phone.TYPE), col(Phone.LABEL))
+                        phones.put(typed(v, kind, label))
+                    }
+                    Email.CONTENT_ITEM_TYPE -> col(Email.ADDRESS).takeIf { it.isNotBlank() }?.let { v ->
+                        val (kind, label) = placeKind(int(Email.TYPE), col(Email.LABEL), Email.TYPE_HOME, Email.TYPE_WORK, Email.TYPE_CUSTOM)
+                        emails.put(typed(v, kind, label))
+                    }
+                    StructuredPostal.CONTENT_ITEM_TYPE -> {
+                        val a = JSONObject()
+                        a.putText("street", col(StructuredPostal.STREET))
+                        a.putText("pobox", col(StructuredPostal.POBOX))
+                        a.putText("locality", col(StructuredPostal.CITY))
+                        a.putText("region", col(StructuredPostal.REGION))
+                        a.putText("postcode", col(StructuredPostal.POSTCODE))
+                        a.putText("country", col(StructuredPostal.COUNTRY))
+                        // An address typed as one block has no parts.
+                        if (a.length() == 0) a.putText("street", col(StructuredPostal.FORMATTED_ADDRESS))
+                        if (a.length() > 0) {
+                            val (kind, label) = placeKind(
+                                int(StructuredPostal.TYPE), col(StructuredPostal.LABEL),
+                                StructuredPostal.TYPE_HOME, StructuredPostal.TYPE_WORK, StructuredPostal.TYPE_CUSTOM
+                            )
+                            a.put("kind", kind)
+                            if (label != null) a.put("label", label)
+                            addresses.put(a)
+                        }
+                    }
+                    Organization.CONTENT_ITEM_TYPE -> out.put("org", JSONObject().apply {
+                        putText("company", col(Organization.COMPANY))
+                        putText("department", col(Organization.DEPARTMENT))
+                        putText("title", col(Organization.TITLE))
+                    })
+                    Note.CONTENT_ITEM_TYPE -> col(Note.NOTE).takeIf { it.isNotBlank() }?.let { notes.add(it.trim()) }
+                    Event.CONTENT_ITEM_TYPE -> if (int(Event.TYPE) == Event.TYPE_BIRTHDAY) {
+                        out.putText("birthday", col(Event.START_DATE))
+                    }
+                    Website.CONTENT_ITEM_TYPE -> col(Website.URL).takeIf { it.isNotBlank() }?.let { urls.put(it.trim()) }
+                }
+            }
+        }
+        if (nicknames.length() > 0) out.put("nicknames", nicknames)
+        if (phones.length() > 0) out.put("phones", phones)
+        if (emails.length() > 0) out.put("emails", emails)
+        if (addresses.length() > 0) out.put("addresses", addresses)
+        if (urls.length() > 0) out.put("urls", urls)
+        if (notes.isNotEmpty()) out.put("note", notes.joinToString("\n\n"))
+        return out
+    }
+
+    private fun JSONObject.putText(key: String, value: String) {
+        if (value.isNotBlank()) put(key, value.trim())
+    }
+
+    private fun typed(value: String, kind: String, label: String?) = JSONObject().apply {
+        put("value", value.trim())
+        put("kind", kind)
+        if (label != null) put("label", label)
+    }
+
+    private fun phoneKind(type: Int, label: String): Pair<String, String?> = when (type) {
+        Phone.TYPE_MOBILE -> "mobile" to null
+        Phone.TYPE_HOME -> "home" to null
+        Phone.TYPE_WORK -> "work" to null
+        Phone.TYPE_FAX_HOME -> "fax_home" to null
+        Phone.TYPE_FAX_WORK -> "fax_work" to null
+        Phone.TYPE_PAGER -> "pager" to null
+        Phone.TYPE_MAIN -> "main" to null
+        Phone.TYPE_CUSTOM -> if (label.isNotBlank()) "custom" to label.trim() else "other" to null
+        else -> "other" to null
+    }
+
+    private fun placeKind(type: Int, label: String, home: Int, work: Int, custom: Int): Pair<String, String?> = when (type) {
+        home -> "home" to null
+        work -> "work" to null
+        custom -> if (label.isNotBlank()) "custom" to label.trim() else "other" to null
+        else -> "other" to null
     }
 
     private fun phoneType(kind: String, label: String): Pair<Int, String?> = when (kind) {

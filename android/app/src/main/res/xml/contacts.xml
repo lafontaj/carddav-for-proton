@@ -1,4 +1,58 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- No editing schema: the Contacts application shows these contacts
-     without offering to edit them, as long as the account is read-only. -->
-<ContactsAccountType xmlns:android="http://schemas.android.com/apk/res/android" />
+<!-- The fields the Contacts application may edit: those the bridge carries
+     to Proton. Whatever else a contact holds at Proton (photo, groups,
+     address keys) is kept there untouched.
+
+     The Contacts application refuses a schema without the photo kind
+     ("must be supported"). The name with its phonetic parts and the group
+     membership are declared as other synchronisation applications whose
+     editor works in Google's Contacts application declare them. A photo,
+     a phonetic name or a group set on the phone is not sent to Proton
+     yet. -->
+<ContactsAccountType>
+    <EditSchema>
+        <DataKind
+            kind="name"
+            maxOccurs="1"
+            supportsDisplayName="true"
+            supportsFamilyName="true"
+            supportsMiddleName="true"
+            supportsPhoneticFamilyName="true"
+            supportsPhoneticGivenName="true"
+            supportsPhoneticMiddleName="true"
+            supportsPrefix="true"
+            supportsSuffix="true" />
+        <DataKind kind="photo" maxOccurs="1" />
+        <DataKind kind="group_membership" maxOccurs="1" />
+        <DataKind kind="nickname" maxOccurs="1" />
+        <DataKind kind="phone">
+            <Type type="mobile" />
+            <Type type="home" />
+            <Type type="work" />
+            <Type type="main" />
+            <Type type="fax_work" />
+            <Type type="fax_home" />
+            <Type type="pager" />
+            <Type type="other" />
+            <Type type="custom" />
+        </DataKind>
+        <DataKind kind="email">
+            <Type type="home" />
+            <Type type="work" />
+            <Type type="other" />
+            <Type type="custom" />
+        </DataKind>
+        <DataKind kind="postal" needsStructured="true">
+            <Type type="home" />
+            <Type type="work" />
+            <Type type="other" />
+            <Type type="custom" />
+        </DataKind>
+        <DataKind kind="organization" maxOccurs="1" />
+        <DataKind kind="website" />
+        <DataKind kind="note" maxOccurs="1" />
+        <DataKind kind="event" dateWithTime="false">
+            <Type type="birthday" maxOccurs="1" yearOptional="true" />
+        </DataKind>
+    </EditSchema>
+</ContactsAccountType>

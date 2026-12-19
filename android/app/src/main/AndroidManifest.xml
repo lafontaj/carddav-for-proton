@@ -24,6 +24,10 @@
             </intent-filter>
         </activity>
 
+        <activity
+            android:name=".TrashActivity"
+            android:exported="false" />
+
         <!-- Lists the accounts of this application among the phone's accounts. -->
         <service
             android:name=".AuthenticatorService"

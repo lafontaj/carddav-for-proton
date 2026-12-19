@@ -19,9 +19,8 @@ class SyncService : Service() {
 }
 
 /**
- * Copies the contacts of a Proton account into the phone, read-only:
- * Proton is the reference, and a change made on the phone is replaced at
- * the next synchronisation.
+ * Synchronises the contacts of a Proton account with the phone, both
+ * ways. Each deletion sent to Proton leaves a copy in the trash first.
  */
 class SyncAdapter(context: Context) : AbstractThreadedSyncAdapter(context, true, false) {
     @Volatile private var book: Book? = null
@@ -49,11 +48,18 @@ class SyncAdapter(context: Context) : AbstractThreadedSyncAdapter(context, true,
         }
         book = b
         try {
-            val counts = ContactsWriter(account, provider).sync(b)
-            status.succeeded(counts.total, counts.added, counts.changed, counts.removed)
+            val deletions = ContactsWriter.Deletions(
+                Accounts.deleteLimit(context), status.confirmDeletes, status.restoreDeletes
+            )
+            val counts = ContactsWriter(account, provider).sync(b, deletions)
+            // The answer about held deletions is used once.
+            if (deletions.confirmed) status.confirmDeletes = false
+            if (deletions.restore) status.restoreDeletes = false
+            status.succeeded(counts)
             syncResult.stats.numInserts += counts.added
             syncResult.stats.numUpdates += counts.changed
             syncResult.stats.numDeletes += counts.removed
+            bridge.purgeTrash()
         } catch (e: Exception) {
             val kind = b.lastFailure().ifEmpty { Mobile.FailOther }
             fail(syncResult, status, kind, e)

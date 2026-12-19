@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Contacts Bridge for Proton</string>
-    <string name="intro">Bridges the contacts of Proton accounts to this phone, read-only: they appear in the Contacts application, and changes are made at Proton.</string>
+    <string name="intro">Bridges the contacts of Proton accounts to this phone: they appear in the Contacts application, and a change made on the phone is sent to Proton. A copy of each deleted contact is kept in the trash.</string>
     <string name="sign_in">Sign in to Proton</string>
     <string name="book_name">Proton</string>
     <string name="waiting">Sign in on Proton\'s page in the browser, then come back here.</string>
@@ -15,7 +15,7 @@
     <string name="remove_confirm">Remove %1$s? Its contacts are removed from this phone. Nothing is deleted at Proton.</string>
     <string name="status_never">Not synchronised yet.</string>
     <string name="status_running">Synchronising…</string>
-    <string name="status_ok">Synchronised %1$s: %2$s (%3$d added, %4$d changed, %5$d removed).</string>
+    <string name="status_ok">Synchronised %1$s: %2$s. Received: %3$d added, %4$d changed, %5$d removed. Sent to Proton: %6$d.</string>
     <string name="status_unchanged">Synchronised %1$s: %2$s, no change.</string>
     <string name="status_failed">Failed %1$s: %2$s</string>
     <string name="fail_network">Proton cannot be reached; Android will try again later.</string>
@@ -30,6 +30,40 @@
     <plurals name="contacts">
         <item quantity="one">%1$d contact</item>
         <item quantity="other">%1$d contacts</item>
+    </plurals>
+    <string name="trash">Trash</string>
+    <string name="trash_title">Trash of %1$s</string>
+    <string name="trash_intro">A copy of each contact deleted from this phone, and of each version of the phone that lost to a change made at Proton. Copies are kept %1$s.</string>
+    <string name="trash_none">The trash is empty.</string>
+    <string name="trash_deleted_at">Deleted %1$s</string>
+    <string name="trash_restore">Restore</string>
+    <string name="trash_remove">Delete for good</string>
+    <string name="trash_remove_confirm">Delete the copy of %1$s for good?</string>
+    <string name="trash_empty">Empty the trash</string>
+    <plurals name="trash_empty_confirm">
+        <item quantity="one">Delete %1$d copy for good?</item>
+        <item quantity="other">Delete %1$d copies for good?</item>
+    </plurals>
+    <string name="trash_restoring">Restoring…</string>
+    <string name="trash_restored">Restored at Proton; it comes back to the phone at the synchronisation that is starting.</string>
+    <string name="failed_action">Failed: %1$s</string>
+    <string name="trash_forever">forever</string>
+    <plurals name="days">
+        <item quantity="one">%1$d day</item>
+        <item quantity="other">%1$d days</item>
+    </plurals>
+    <string name="trash_days_title">Keep the copies in the trash</string>
+    <string name="delete_limit_title">Deletions sent without asking</string>
+    <string name="delete_limit_value">Up to %1$d per synchronisation</string>
+    <plurals name="held_deletes">
+        <item quantity="one">%1$d contact deleted on the phone is waiting: nothing was deleted at Proton.</item>
+        <item quantity="other">%1$d contacts deleted on the phone are waiting: nothing was deleted at Proton.</item>
+    </plurals>
+    <string name="held_confirm">Confirm</string>
+    <string name="held_restore">Put the contacts back</string>
+    <plurals name="conflicts">
+        <item quantity="one">%1$d contact changed both here and at Proton: Proton\'s version was kept, the phone\'s is in the trash.</item>
+        <item quantity="other">%1$d contacts changed both here and at Proton: Proton\'s version was kept, the phone\'s is in the trash.</item>
     </plurals>
     <string name="version">Version: %1$s (code %2$d, built %3$s) · core %4$s</string>
 </resources>

@@ -3,7 +3,10 @@ package io.github.lafontaj.carddavforproton
 import android.content.Context
 import android.content.SharedPreferences
 
-/** The outcome of the last synchronisation of one account, for the screen. */
+/**
+ * The outcome of the last synchronisation of one account, for the screen,
+ * and the user's answer about deletions held back.
+ */
 class SyncStatus(context: Context, private val account: String) {
     private val prefs: SharedPreferences = prefs(context)
 
@@ -13,19 +16,38 @@ class SyncStatus(context: Context, private val account: String) {
     val added get() = prefs.getInt("$account.added", 0)
     val changed get() = prefs.getInt("$account.changed", 0)
     val removed get() = prefs.getInt("$account.removed", 0)
+    /** Contacts created, changed or deleted at Proton from the phone. */
+    val sent get() = prefs.getInt("$account.sent", 0)
+    /** Contacts changed on both sides: the phone's version went to the trash. */
+    val conflicts get() = prefs.getInt("$account.conflicts", 0)
+    /** Deletions held back because there were too many at once. */
+    val held get() = prefs.getInt("$account.held", 0)
     /** "" after a success, else "network", "session" or "other". */
     val failure get() = prefs.getString("$account.failure", "") ?: ""
     val detail get() = prefs.getString("$account.detail", "") ?: ""
 
+    /** The user confirmed the deletions held back. */
+    var confirmDeletes: Boolean
+        get() = prefs.getBoolean("$account.confirm", false)
+        set(v) = prefs.edit().putBoolean("$account.confirm", v).apply()
+
+    /** The user asked to put back the contacts whose deletion was held back. */
+    var restoreDeletes: Boolean
+        get() = prefs.getBoolean("$account.restore", false)
+        set(v) = prefs.edit().putBoolean("$account.restore", v).apply()
+
     fun started() = prefs.edit().putBoolean("$account.running", true).apply()
 
-    fun succeeded(contacts: Int, added: Int, changed: Int, removed: Int) = prefs.edit()
+    fun succeeded(c: ContactsWriter.Counts) = prefs.edit()
         .putBoolean("$account.running", false)
         .putLong("$account.time", System.currentTimeMillis())
-        .putInt("$account.contacts", contacts)
-        .putInt("$account.added", added)
-        .putInt("$account.changed", changed)
-        .putInt("$account.removed", removed)
+        .putInt("$account.contacts", c.total)
+        .putInt("$account.added", c.added)
+        .putInt("$account.changed", c.changed)
+        .putInt("$account.removed", c.removed)
+        .putInt("$account.sent", c.sent)
+        .putInt("$account.conflicts", c.conflicts)
+        .putInt("$account.held", c.held)
         .putString("$account.failure", "")
         .putString("$account.detail", "")
         .apply()

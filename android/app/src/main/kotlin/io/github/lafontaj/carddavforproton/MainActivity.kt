@@ -66,6 +66,20 @@ class MainActivity : Activity() {
         layout.addView(heading(R.string.interval_title))
         layout.addView(intervalChoice())
 
+        layout.addView(heading(R.string.delete_limit_title))
+        layout.addView(choice(
+            Accounts.DELETE_LIMITS, Accounts.deleteLimit(this),
+            { n -> getString(R.string.delete_limit_value, n) },
+            { n -> Accounts.setDeleteLimit(this, n) }
+        ))
+
+        layout.addView(heading(R.string.trash_days_title))
+        layout.addView(choice(
+            Accounts.TRASH_DAYS, bridge.trashKeepDays().toInt(),
+            { n -> Accounts.trashDaysLabel(this, n) },
+            { n -> thread { try { bridge.setTrashKeepDays(n.toLong()) } catch (_: Exception) {} } }
+        ))
+
         layout.addView(TextView(this).apply {
             val built = DateUtils.formatDateTime(
                 this@MainActivity, BuildConfig.BUILD_TIME,
@@ -95,6 +109,24 @@ class MainActivity : Activity() {
         text = getString(res)
         textSize = 18f
         setPadding(0, pad, 0, pad / 2)
+    }
+
+    /** A list of values, of which the current one is shown, that calls set when another is picked. */
+    private fun choice(values: IntArray, current: Int, label: (Int) -> String, set: (Int) -> Unit): Spinner {
+        var shown = values.indexOf(current).coerceAtLeast(0)
+        return Spinner(this).apply {
+            adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item, values.map(label))
+            setSelection(shown)
+            onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+                override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
+                    if (position != shown) {
+                        shown = position
+                        set(values[position])
+                    }
+                }
+                override fun onNothingSelected(parent: AdapterView<*>?) {}
+            }
+        }
     }
 
     private fun intervalChoice(): Spinner {
@@ -131,17 +163,47 @@ class MainActivity : Activity() {
                 textSize = 16f
                 setPadding(0, pad / 2, 0, 0)
             })
-            accountsBox.addView(TextView(this).apply { text = describe(SyncStatus(this@MainActivity, account.name)) })
+            val st = SyncStatus(this@MainActivity, account.name)
+            accountsBox.addView(TextView(this).apply { text = describe(st) })
+            if (st.held > 0 && !st.running) {
+                accountsBox.addView(TextView(this).apply {
+                    text = resources.getQuantityString(R.plurals.held_deletes, st.held, st.held)
+                    setPadding(0, pad / 2, 0, 0)
+                })
+                val answer = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+                answer.addView(Button(this).apply {
+                    text = getString(R.string.held_confirm)
+                    setOnClickListener {
+                        st.confirmDeletes = true
+                        Accounts.syncNow(account)
+                    }
+                })
+                answer.addView(Button(this).apply {
+                    text = getString(R.string.held_restore)
+                    setOnClickListener {
+                        st.restoreDeletes = true
+                        Accounts.syncNow(account)
+                    }
+                })
+                accountsBox.addView(answer)
+            }
             val buttons = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
             buttons.addView(Button(this).apply {
                 text = getString(R.string.sync_now)
                 setOnClickListener { Accounts.syncNow(account) }
             })
             buttons.addView(Button(this).apply {
+                text = getString(R.string.trash)
+                setOnClickListener {
+                    startActivity(Intent(this@MainActivity, TrashActivity::class.java)
+                        .putExtra(TrashActivity.EXTRA_ACCOUNT, account.name))
+                }
+            })
+            accountsBox.addView(buttons)
+            accountsBox.addView(Button(this).apply {
                 text = getString(R.string.remove)
                 setOnClickListener { confirmRemove(account) }
             })
-            accountsBox.addView(buttons)
         }
     }
 
@@ -152,14 +214,16 @@ class MainActivity : Activity() {
             this, s.time, DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_SHOW_TIME or DateUtils.FORMAT_ABBREV_MONTH
         )
         return when (s.failure) {
-            "" -> if (s.added + s.changed + s.removed == 0) getString(
-                R.string.status_unchanged, time,
-                resources.getQuantityString(R.plurals.contacts, s.contacts, s.contacts)
-            ) else getString(
-                R.string.status_ok, time,
-                resources.getQuantityString(R.plurals.contacts, s.contacts, s.contacts),
-                s.added, s.changed, s.removed
-            )
+            "" -> {
+                val contacts = resources.getQuantityString(R.plurals.contacts, s.contacts, s.contacts)
+                var text = if (s.added + s.changed + s.removed + s.sent == 0) {
+                    getString(R.string.status_unchanged, time, contacts)
+                } else {
+                    getString(R.string.status_ok, time, contacts, s.added, s.changed, s.removed, s.sent)
+                }
+                if (s.conflicts > 0) text += "\n" + resources.getQuantityString(R.plurals.conflicts, s.conflicts, s.conflicts)
+                text
+            }
             Mobile.FailNetwork -> getString(R.string.status_failed, time, getString(R.string.fail_network))
             Mobile.FailSession -> getString(R.string.status_failed, time, getString(R.string.fail_session))
             else -> getString(R.string.status_failed, time, getString(R.string.fail_other, s.detail))

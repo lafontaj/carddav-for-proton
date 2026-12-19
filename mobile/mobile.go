@@ -147,7 +147,10 @@ const (
 	FailNone    = ""
 	FailNetwork = "network"
 	FailSession = "session"
-	FailOther   = "other"
+	// FailConflict: the contact changed at Proton and on the phone; the
+	// phone's version is in the trash and Proton's version wins.
+	FailConflict = "conflict"
+	FailOther    = "other"
 )
 
 // kind sorts a failure. The network comes first: a session that could not
@@ -163,6 +166,10 @@ func kind(err error) string {
 	if errors.As(err, &pn) || errors.As(err, &ne) || errors.As(err, &ue) || errors.As(err, &un) ||
 		errors.Is(err, context.DeadlineExceeded) {
 		return FailNetwork
+	}
+	var ce *core.Error
+	if errors.As(err, &ce) && ce.Code == core.CodeConflict {
+		return FailConflict
 	}
 	var se *engine.SessionError
 	if errors.As(err, &se) {
@@ -209,6 +216,8 @@ const syncTimeout = 30 * time.Minute
 // Book is one book open for a synchronisation. Its calls block: make them
 // away from the screen's thread.
 type Book struct {
+	e       *engine.Engine
+	slug    string
 	account *core.Account
 	email   string
 	release func()
@@ -220,7 +229,8 @@ type Book struct {
 	last string
 }
 
-// OpenBook resumes the stored session of a book. On failure, LastFailure
+// OpenBook resumes the stored session of a book.
+// The book keeps its short name, for the trash. On failure, LastFailure
 // of the bridge tells its kind.
 func (b *Bridge) OpenBook(slug string) (*Book, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), syncTimeout)
@@ -230,7 +240,7 @@ func (b *Bridge) OpenBook(slug string) (*Book, error) {
 		cancel()
 		return nil, err
 	}
-	return &Book{account: a, email: email, release: release, ctx: ctx, cancel: cancel}, nil
+	return &Book{e: b.e, slug: slug, account: a, email: email, release: release, ctx: ctx, cancel: cancel}, nil
 }
 
 // LastFailure is the kind of the last failure of OpenBook: "" when it
@@ -306,4 +316,111 @@ func (bk *Book) Close() {
 		bk.cancel()
 		bk.release()
 	})
+}
+
+// entryJSON is the answer of a write: the contact's identifier and its
+// new version.
+func entryJSON(e core.Entry) (string, error) {
+	data, err := json.Marshal(struct {
+		ID   string `json:"id"`
+		ETag string `json:"etag"`
+	}{e.ID, e.ETag})
+	return string(data), err
+}
+
+// Update writes the phone's version of a contact (JSON fields as Get
+// gives them) and returns {"id","etag"}. etag is the version the phone
+// last read. When the contact also changed at Proton, LastFailure is
+// "conflict": the phone's version is in the trash and the phone must take
+// Proton's version.
+func (bk *Book) Update(id, etag, contact string) (string, error) {
+	var c cardfields.Contact
+	if err := json.Unmarshal([]byte(contact), &c); err != nil {
+		bk.setLast(FailOther)
+		return "", err
+	}
+	entry, err := bk.e.UpdateFromPhone(bk.ctx, bk.account, bk.slug, id, etag, c)
+	bk.setLast(kind(err))
+	if err != nil {
+		return "", err
+	}
+	return entryJSON(entry)
+}
+
+// Create stores a contact made on the phone and returns {"id","etag"}.
+func (bk *Book) Create(contact string) (string, error) {
+	var c cardfields.Contact
+	if err := json.Unmarshal([]byte(contact), &c); err != nil {
+		bk.setLast(FailOther)
+		return "", err
+	}
+	entry, err := bk.e.CreateFromPhone(bk.ctx, bk.account, c)
+	bk.setLast(kind(err))
+	if err != nil {
+		return "", err
+	}
+	return entryJSON(entry)
+}
+
+// Delete deletes a contact at Proton after keeping a copy in the trash.
+func (bk *Book) Delete(id string) error {
+	err := bk.e.DeleteFromPhone(bk.ctx, bk.account, bk.slug, id)
+	bk.setLast(kind(err))
+	return err
+}
+
+// Restore creates again the contact of a copy in the trash and returns
+// {"id","etag"}.
+func (bk *Book) Restore(trashID string) (string, error) {
+	entry, err := bk.e.RestoreFromTrash(bk.ctx, bk.account, bk.slug, trashID)
+	bk.setLast(kind(err))
+	if err != nil {
+		return "", err
+	}
+	return entryJSON(entry)
+}
+
+// Trash lists the copies of a book's trash as JSON, oldest first:
+// [{"id","name","deleted"}], deleted in milliseconds since 1970.
+func (b *Bridge) Trash(slug string) (string, error) {
+	items, err := b.e.TrashList(slug)
+	if err != nil {
+		return "", err
+	}
+	type item struct {
+		ID      string `json:"id"`
+		Name    string `json:"name"`
+		Deleted int64  `json:"deleted"`
+	}
+	out := []item{}
+	for _, it := range items {
+		out = append(out, item{ID: it.ID, Name: it.Name, Deleted: it.DeletedAt.UnixMilli()})
+	}
+	data, err := json.Marshal(out)
+	return string(data), err
+}
+
+// TrashRemove removes one copy for good.
+func (b *Bridge) TrashRemove(slug, id string) error {
+	_, err := b.e.TrashRemove(slug, []string{id})
+	return err
+}
+
+// TrashKeepDays is how many days copies are kept; 0 means forever.
+func (b *Bridge) TrashKeepDays() int {
+	cfg, err := b.e.Config()
+	if err != nil {
+		return engine.DefaultTrashDays
+	}
+	return cfg.TrashKeepDays()
+}
+
+// SetTrashKeepDays sets how many days copies are kept; 0 means forever.
+func (b *Bridge) SetTrashKeepDays(days int) error {
+	return b.e.SetTrashKeepDays(days)
+}
+
+// PurgeTrash removes the copies older than the delay, in every book.
+func (b *Bridge) PurgeTrash() {
+	b.e.PurgeTrash()
 }

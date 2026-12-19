@@ -23,6 +23,27 @@ object Accounts {
     const val DEFAULT_INTERVAL = 60
     val INTERVALS = intArrayOf(15, 30, 60, 120, 240, 720)
 
+    private const val KEY_DELETE_LIMIT = "delete_limit"
+    const val DEFAULT_DELETE_LIMIT = 10
+    val DELETE_LIMITS = intArrayOf(5, 10, 25, 50, 100)
+
+    /**
+     * Above this many deletions in one synchronisation, none is sent to
+     * Proton until the user confirms them in the application.
+     */
+    fun deleteLimit(context: Context): Int =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getInt(KEY_DELETE_LIMIT, DEFAULT_DELETE_LIMIT)
+
+    val TRASH_DAYS = intArrayOf(7, 30, 90, 180, 365, 0)
+
+    /** "90 days", or "forever" for 0. */
+    fun trashDaysLabel(context: Context, days: Int): String =
+        if (days == 0) context.getString(R.string.trash_forever)
+        else context.resources.getQuantityString(R.plurals.days, days, days)
+
+    fun setDeleteLimit(context: Context, n: Int) =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putInt(KEY_DELETE_LIMIT, n).apply()
+
     fun all(context: Context): Array<Account> = AccountManager.get(context).getAccountsByType(TYPE)
 
     fun slug(context: Context, account: Account): String? =

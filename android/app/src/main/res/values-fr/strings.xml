@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Pont de contacts pour Proton</string>
-    <string name="intro">Relie les contacts de comptes Proton à ce téléphone, en lecture seule : ils paraissent dans l’application Contacts, et les modifications se font chez Proton.</string>
+    <string name="intro">Relie les contacts de comptes Proton à ce téléphone : ils paraissent dans l’application Contacts, et une modification faite sur le téléphone est envoyée à Proton. Une copie de chaque contact supprimé est gardée dans la corbeille.</string>
     <string name="sign_in">Se connecter à Proton</string>
     <string name="book_name">Proton</string>
     <string name="waiting">Connectez-vous sur la page de Proton dans le navigateur, puis revenez ici.</string>
@@ -15,7 +15,7 @@
     <string name="remove_confirm">Retirer %1$s ? Ses contacts sont effacés de ce téléphone. Rien n’est supprimé chez Proton.</string>
     <string name="status_never">Pas encore synchronisé.</string>
     <string name="status_running">Synchronisation en cours…</string>
-    <string name="status_ok">Synchronisé le %1$s : %2$s (%3$d ajoutés, %4$d modifiés, %5$d retirés).</string>
+    <string name="status_ok">Synchronisé le %1$s : %2$s. Reçus : %3$d ajoutés, %4$d modifiés, %5$d retirés. Envoyés à Proton : %6$d.</string>
     <string name="status_unchanged">Synchronisé le %1$s : %2$s, aucun changement.</string>
     <string name="status_failed">Échec le %1$s : %2$s</string>
     <string name="fail_network">Proton est injoignable ; Android réessaiera plus tard.</string>
@@ -30,6 +30,40 @@
     <plurals name="contacts">
         <item quantity="one">%1$d contact</item>
         <item quantity="other">%1$d contacts</item>
+    </plurals>
+    <string name="trash">Corbeille</string>
+    <string name="trash_title">Corbeille de %1$s</string>
+    <string name="trash_intro">Une copie de chaque contact supprimé depuis ce téléphone, et de chaque version du téléphone écartée par une modification faite chez Proton. Les copies sont gardées %1$s.</string>
+    <string name="trash_none">La corbeille est vide.</string>
+    <string name="trash_deleted_at">Supprimé le %1$s</string>
+    <string name="trash_restore">Restaurer</string>
+    <string name="trash_remove">Supprimer définitivement</string>
+    <string name="trash_remove_confirm">Supprimer définitivement la copie de %1$s ?</string>
+    <string name="trash_empty">Vider la corbeille</string>
+    <plurals name="trash_empty_confirm">
+        <item quantity="one">Supprimer définitivement %1$d copie ?</item>
+        <item quantity="other">Supprimer définitivement %1$d copies ?</item>
+    </plurals>
+    <string name="trash_restoring">Restauration…</string>
+    <string name="trash_restored">Restauré chez Proton ; il revient sur le téléphone à la synchronisation qui commence.</string>
+    <string name="failed_action">Échec : %1$s</string>
+    <string name="trash_forever">indéfiniment</string>
+    <plurals name="days">
+        <item quantity="one">%1$d jour</item>
+        <item quantity="other">%1$d jours</item>
+    </plurals>
+    <string name="trash_days_title">Garder les copies de la corbeille</string>
+    <string name="delete_limit_title">Suppressions envoyées sans demander</string>
+    <string name="delete_limit_value">Jusqu’à %1$d par synchronisation</string>
+    <plurals name="held_deletes">
+        <item quantity="one">%1$d contact supprimé sur le téléphone est en attente : rien n’a été supprimé chez Proton.</item>
+        <item quantity="other">%1$d contacts supprimés sur le téléphone sont en attente : rien n’a été supprimé chez Proton.</item>
+    </plurals>
+    <string name="held_confirm">Confirmer</string>
+    <string name="held_restore">Rétablir les contacts</string>
+    <plurals name="conflicts">
+        <item quantity="one">%1$d contact modifié ici et chez Proton : la version de Proton est gardée, celle du téléphone est dans la corbeille.</item>
+        <item quantity="other">%1$d contacts modifiés ici et chez Proton : la version de Proton est gardée, celle du téléphone est dans la corbeille.</item>
     </plurals>
     <string name="version">Version : %1$s (code %2$d, construite le %3$s) · cœur %4$s</string>
 </resources>
