@@ -208,7 +208,7 @@ func cmdInfo(e *engine.Engine, showPassword bool) error {
 		return err
 	}
 
-	fmt.Println(i18n.T("Thunderbird settings (New Address Book > Add CardDAV Address Book):"))
+	fmt.Println(i18n.T("Thunderbird settings (new address book > Add Remote Address Book):"))
 	fmt.Println(i18n.T("  User name: %s", engine.LocalUser))
 	fmt.Println(i18n.T("  Location:  http://%s/", cfg.Listen))
 	if showPassword {

@@ -627,14 +627,14 @@ msgstr ""
 msgid "Thunderbird may change, add and delete contacts"
 msgstr "Thunderbird peut modifier, ajouter et supprimer des contacts"
 
-msgid "Thunderbird settings (New Address Book > Add CardDAV Address Book):"
-msgstr "Réglages pour Thunderbird (Nouveau carnet d’adresses > Ajouter un carnet d’adresses CardDAV) :"
+msgid "Thunderbird settings (new address book > Add Remote Address Book):"
+msgstr "Réglages pour Thunderbird (nouveau carnet d’adresses > Ajouter un carnet d’adresses distant) :"
 
 msgid "Tick the copies to remove first."
 msgstr "Cochez d’abord les copies à retirer."
 
-msgid "To add the books in Thunderbird: open the address book, choose New Address Book, then Add CardDAV Address Book. Enter the user name and the location below, then the password when Thunderbird asks for it. Thunderbird then offers the books of this service: tick those to add."
-msgstr "Pour ajouter les carnets dans Thunderbird : ouvrez le carnet d’adresses, choisissez Nouveau carnet d’adresses, puis Ajouter un carnet d’adresses CardDAV. Saisissez le nom d’utilisateur et l’adresse ci-dessous, puis le mot de passe quand Thunderbird le demande. Thunderbird propose alors les carnets de ce service : cochez ceux à ajouter."
+msgid "To add the books in Thunderbird: in the address book, create a new address book and choose Add Remote Address Book. Enter the user name below, and the location in the URL/Hostname field, then the password when Thunderbird asks for it. Thunderbird then offers the books of this service: tick those to add."
+msgstr "Pour ajouter les carnets dans Thunderbird : dans le carnet d’adresses, créez un nouveau carnet d’adresses et choisissez Ajouter un carnet d’adresses distant. Saisissez le nom d’utilisateur ci-dessous, et l’adresse dans le champ URL/nom d’hôte, puis le mot de passe quand Thunderbird le demande. Thunderbird propose alors les carnets de ce service : cochez ceux à ajouter."
 
 msgid "To restore a contact, import its copy into the book in Thunderbird: it goes back to Proton."
 msgstr "Pour rétablir un contact, importez sa copie dans le carnet depuis Thunderbird : il retourne chez Proton."

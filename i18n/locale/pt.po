@@ -628,14 +628,14 @@ msgstr ""
 msgid "Thunderbird may change, add and delete contacts"
 msgstr "O Thunderbird pode alterar, adicionar e eliminar contactos"
 
-msgid "Thunderbird settings (New Address Book > Add CardDAV Address Book):"
-msgstr "Definições para o Thunderbird (Novo livro de endereços > Adicionar livro de endereços CardDAV):"
+msgid "Thunderbird settings (new address book > Add Remote Address Book):"
+msgstr "Definições para o Thunderbird (novo livro de endereços > Adicionar livro de endereços remoto):"
 
 msgid "Tick the copies to remove first."
 msgstr "Marque primeiro as cópias a remover."
 
-msgid "To add the books in Thunderbird: open the address book, choose New Address Book, then Add CardDAV Address Book. Enter the user name and the location below, then the password when Thunderbird asks for it. Thunderbird then offers the books of this service: tick those to add."
-msgstr "Para adicionar os livros de endereços no Thunderbird: abra o livro de endereços, escolha Novo livro de endereços e depois Adicionar livro de endereços CardDAV. Introduza o nome de utilizador e o endereço abaixo e depois a palavra-passe quando o Thunderbird a pedir. O Thunderbird propõe então os livros de endereços deste serviço: marque os que quer adicionar."
+msgid "To add the books in Thunderbird: in the address book, create a new address book and choose Add Remote Address Book. Enter the user name below, and the location in the URL/Hostname field, then the password when Thunderbird asks for it. Thunderbird then offers the books of this service: tick those to add."
+msgstr "Para adicionar os livros de endereços no Thunderbird: no livro de endereços, crie um novo livro de endereços e escolha Adicionar livro de endereços remoto. Introduza o nome de utilizador abaixo, e o endereço no campo URL/nome do anfitrião, e depois a palavra-passe quando o Thunderbird a pedir. O Thunderbird propõe então os livros de endereços deste serviço: marque os que quer adicionar."
 
 msgid "To restore a contact, import its copy into the book in Thunderbird: it goes back to Proton."
 msgstr "Para restaurar um contacto, importe a sua cópia para o livro de endereços no Thunderbird: volta para o Proton."

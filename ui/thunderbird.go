@@ -29,8 +29,8 @@ func newThunderbirdTab(w *window) *thunderbirdTab {
 }
 
 func (t *thunderbirdTab) content() fyne.CanvasObject {
-	steps := widget.NewLabel(i18n.T("To add the books in Thunderbird: open the address book, choose New Address Book, then Add CardDAV Address Book. " +
-		"Enter the user name and the location below, then the password when Thunderbird asks for it. " +
+	steps := widget.NewLabel(i18n.T("To add the books in Thunderbird: in the address book, create a new address book and choose Add Remote Address Book. " +
+		"Enter the user name below, and the location in the URL/Hostname field, then the password when Thunderbird asks for it. " +
 		"Thunderbird then offers the books of this service: tick those to add."))
 	steps.Wrapping = fyne.TextWrapWord
 

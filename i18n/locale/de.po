@@ -628,14 +628,14 @@ msgstr ""
 msgid "Thunderbird may change, add and delete contacts"
 msgstr "Thunderbird darf Kontakte ändern, hinzufügen und löschen"
 
-msgid "Thunderbird settings (New Address Book > Add CardDAV Address Book):"
-msgstr "Einstellungen für Thunderbird (Neues Adressbuch > CardDAV-Adressbuch hinzufügen):"
+msgid "Thunderbird settings (new address book > Add Remote Address Book):"
+msgstr "Einstellungen für Thunderbird (neues Adressbuch > Remote-Adressbuch hinzufügen):"
 
 msgid "Tick the copies to remove first."
 msgstr "Markieren Sie zuerst die zu entfernenden Kopien."
 
-msgid "To add the books in Thunderbird: open the address book, choose New Address Book, then Add CardDAV Address Book. Enter the user name and the location below, then the password when Thunderbird asks for it. Thunderbird then offers the books of this service: tick those to add."
-msgstr "Um die Adressbücher in Thunderbird hinzuzufügen: Öffnen Sie das Adressbuch, wählen Sie Neues Adressbuch und dann CardDAV-Adressbuch hinzufügen. Geben Sie den Benutzernamen und die Adresse unten ein, dann das Passwort, wenn Thunderbird danach fragt. Thunderbird bietet dann die Adressbücher dieses Dienstes an: Markieren Sie die hinzuzufügenden."
+msgid "To add the books in Thunderbird: in the address book, create a new address book and choose Add Remote Address Book. Enter the user name below, and the location in the URL/Hostname field, then the password when Thunderbird asks for it. Thunderbird then offers the books of this service: tick those to add."
+msgstr "Um die Adressbücher in Thunderbird hinzuzufügen: Legen Sie im Adressbuch ein neues Adressbuch an und wählen Sie Remote-Adressbuch hinzufügen. Geben Sie den Benutzernamen unten ein und die Adresse im Feld URL/Hostname, dann das Passwort, wenn Thunderbird danach fragt. Thunderbird bietet dann die Adressbücher dieses Dienstes an: Markieren Sie die hinzuzufügenden."
 
 msgid "To restore a contact, import its copy into the book in Thunderbird: it goes back to Proton."
 msgstr "Um einen Kontakt wiederherzustellen, importieren Sie seine Kopie in Thunderbird in das Adressbuch: Er geht zurück zu Proton."

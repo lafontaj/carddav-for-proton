@@ -628,14 +628,14 @@ msgstr ""
 msgid "Thunderbird may change, add and delete contacts"
 msgstr "Thunderbird può modificare, aggiungere ed eliminare contatti"
 
-msgid "Thunderbird settings (New Address Book > Add CardDAV Address Book):"
-msgstr "Impostazioni per Thunderbird (Nuova rubrica > Aggiungi rubrica CardDAV):"
+msgid "Thunderbird settings (new address book > Add Remote Address Book):"
+msgstr "Impostazioni per Thunderbird (nuova rubrica > Aggiungi rubrica remota):"
 
 msgid "Tick the copies to remove first."
 msgstr "Selezionate prima le copie da rimuovere."
 
-msgid "To add the books in Thunderbird: open the address book, choose New Address Book, then Add CardDAV Address Book. Enter the user name and the location below, then the password when Thunderbird asks for it. Thunderbird then offers the books of this service: tick those to add."
-msgstr "Per aggiungere le rubriche in Thunderbird: aprite la rubrica, scegliete Nuova rubrica, poi Aggiungi rubrica CardDAV. Inserite il nome utente e l'indirizzo qui sotto, poi la password quando Thunderbird la chiede. Thunderbird propone allora le rubriche di questo servizio: selezionate quelle da aggiungere."
+msgid "To add the books in Thunderbird: in the address book, create a new address book and choose Add Remote Address Book. Enter the user name below, and the location in the URL/Hostname field, then the password when Thunderbird asks for it. Thunderbird then offers the books of this service: tick those to add."
+msgstr "Per aggiungere le rubriche in Thunderbird: nella rubrica, create una nuova rubrica e scegliete Aggiungi rubrica remota. Inserite il nome utente qui sotto, e l'indirizzo nel campo URL/nome host, poi la password quando Thunderbird la chiede. Thunderbird propone allora le rubriche di questo servizio: selezionate quelle da aggiungere."
 
 msgid "To restore a contact, import its copy into the book in Thunderbird: it goes back to Proton."
 msgstr "Per ripristinare un contatto, importate la sua copia nella rubrica da Thunderbird: torna presso Proton."
