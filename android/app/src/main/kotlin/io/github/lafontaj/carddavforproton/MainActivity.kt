@@ -8,6 +8,7 @@ import android.content.Intent
 import android.content.SharedPreferences
 import android.content.pm.PackageManager
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.text.format.DateUtils
 import android.view.View
@@ -103,6 +104,7 @@ class MainActivity : Activity() {
         setContentView(root)
 
         forgetUnattachedBooks()
+        askNotificationsOnce()
     }
 
     private fun heading(res: Int) = TextView(this).apply {
@@ -175,6 +177,7 @@ class MainActivity : Activity() {
                     text = getString(R.string.held_confirm)
                     setOnClickListener {
                         st.confirmDeletes = true
+                        Notifier.answered(this@MainActivity, account.name)
                         Accounts.syncNow(account)
                     }
                 })
@@ -182,6 +185,7 @@ class MainActivity : Activity() {
                     text = getString(R.string.held_restore)
                     setOnClickListener {
                         st.restoreDeletes = true
+                        Notifier.answered(this@MainActivity, account.name)
                         Accounts.syncNow(account)
                     }
                 })
@@ -251,18 +255,39 @@ class MainActivity : Activity() {
     }
 
     private fun askPermissionThenSignIn() {
-        val needed = arrayOf(Manifest.permission.READ_CONTACTS, Manifest.permission.WRITE_CONTACTS)
-        if (needed.all { checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED }) {
+        val contacts = arrayOf(Manifest.permission.READ_CONTACTS, Manifest.permission.WRITE_CONTACTS)
+        val missing = (contacts + notificationPermission()).filter { checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED }
+        if (missing.isEmpty()) {
             startSignIn()
         } else {
-            requestPermissions(needed, REQUEST_CONTACTS)
+            requestPermissions(missing.toTypedArray(), REQUEST_CONTACTS)
         }
+    }
+
+    /** Notifications need a permission since Android 13. */
+    private fun notificationPermission(): Array<String> =
+        if (Build.VERSION.SDK_INT >= 33) arrayOf(Manifest.permission.POST_NOTIFICATIONS) else emptyArray()
+
+    /**
+     * An account linked before the notifications existed: ask once for the
+     * permission. Refused, everything stays visible in the application.
+     */
+    private fun askNotificationsOnce() {
+        val prefs = getSharedPreferences("settings", MODE_PRIVATE)
+        val perm = notificationPermission()
+        if (perm.isEmpty() || Accounts.all(this).isEmpty() || prefs.getBoolean("asked_notifications", false)) return
+        if (checkSelfPermission(perm[0]) == PackageManager.PERMISSION_GRANTED) return
+        prefs.edit().putBoolean("asked_notifications", true).apply()
+        requestPermissions(perm, REQUEST_NOTIFICATIONS)
     }
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         if (requestCode != REQUEST_CONTACTS) return
-        if (grantResults.isNotEmpty() && grantResults.all { it == PackageManager.PERMISSION_GRANTED }) {
+        // The contacts are needed; the notifications are not.
+        val contactsGranted = permissions.indices.filter { permissions[it] != Manifest.permission.POST_NOTIFICATIONS }
+            .all { grantResults.getOrNull(it) == PackageManager.PERMISSION_GRANTED }
+        if (grantResults.isNotEmpty() && contactsGranted) {
             startSignIn()
         } else {
             status.text = getString(R.string.permission_needed)
@@ -350,5 +375,6 @@ class MainActivity : Activity() {
 
     companion object {
         private const val REQUEST_CONTACTS = 1
+        private const val REQUEST_NOTIFICATIONS = 2
     }
 }

@@ -35,7 +35,7 @@
     <string name="trash_title">Trash of %1$s</string>
     <string name="trash_intro">A copy of each contact deleted from this phone, and of each version of the phone that lost to a change made at Proton. Copies are kept %1$s.</string>
     <string name="trash_none">The trash is empty.</string>
-    <string name="trash_deleted_at">Deleted %1$s</string>
+    <string name="trash_deleted_at">Put in the trash %1$s</string>
     <string name="trash_restore">Restore</string>
     <string name="trash_remove">Delete for good</string>
     <string name="trash_remove_confirm">Delete the copy of %1$s for good?</string>
@@ -65,5 +65,12 @@
         <item quantity="one">%1$d contact changed both here and at Proton: Proton\'s version was kept, the phone\'s is in the trash.</item>
         <item quantity="other">%1$d contacts changed both here and at Proton: Proton\'s version was kept, the phone\'s is in the trash.</item>
     </plurals>
+    <string name="channel_held">Deletions waiting for an answer</string>
+    <string name="channel_conflict">Contacts changed on both sides</string>
+    <string name="channel_session">Session to renew</string>
+    <string name="channel_failure">Synchronisation failures</string>
+    <string name="notify_conflict_one">%1$s was changed both here and at Proton: Proton\'s version was kept, the phone\'s is in the trash.</string>
+    <string name="notify_failure">Synchronisation failed: %1$s</string>
+    <string name="notify_unreachable">Proton has been unreachable for more than 2 hours. Android keeps trying.</string>
     <string name="version">Version: %1$s (code %2$d, built %3$s) · core %4$s</string>
 </resources>

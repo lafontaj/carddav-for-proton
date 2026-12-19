@@ -35,7 +35,7 @@
     <string name="trash_title">Corbeille de %1$s</string>
     <string name="trash_intro">Une copie de chaque contact supprimé depuis ce téléphone, et de chaque version du téléphone écartée par une modification faite chez Proton. Les copies sont gardées %1$s.</string>
     <string name="trash_none">La corbeille est vide.</string>
-    <string name="trash_deleted_at">Supprimé le %1$s</string>
+    <string name="trash_deleted_at">Mis à la corbeille le %1$s</string>
     <string name="trash_restore">Restaurer</string>
     <string name="trash_remove">Supprimer définitivement</string>
     <string name="trash_remove_confirm">Supprimer définitivement la copie de %1$s ?</string>
@@ -65,5 +65,12 @@
         <item quantity="one">%1$d contact modifié ici et chez Proton : la version de Proton est gardée, celle du téléphone est dans la corbeille.</item>
         <item quantity="other">%1$d contacts modifiés ici et chez Proton : la version de Proton est gardée, celle du téléphone est dans la corbeille.</item>
     </plurals>
+    <string name="channel_held">Suppressions en attente de réponse</string>
+    <string name="channel_conflict">Contacts modifiés des deux côtés</string>
+    <string name="channel_session">Session à renouveler</string>
+    <string name="channel_failure">Échecs de synchronisation</string>
+    <string name="notify_conflict_one">%1$s a été modifié ici et chez Proton : la version de Proton est gardée, celle du téléphone est dans la corbeille.</string>
+    <string name="notify_failure">Synchronisation impossible : %1$s</string>
+    <string name="notify_unreachable">Proton est injoignable depuis plus de 2 heures. Android continue de réessayer.</string>
     <string name="version">Version : %1$s (code %2$d, construite le %3$s) · cœur %4$s</string>
 </resources>

@@ -34,12 +34,16 @@ class ContactsWriter(private val account: Account, private val provider: Content
     data class Counts(
         val total: Int, val added: Int, val changed: Int, val removed: Int,
         val sent: Int, val conflicts: Int, val held: Int,
+        /** The names of the contacts in conflict, for the notification. */
+        val conflictNames: List<String> = emptyList(),
     )
 
     /** What the user decided about deletions, and the limit above which they are held. */
     class Deletions(val limit: Int, val confirmed: Boolean, val restore: Boolean)
 
-    private class Sent(val sent: Int, val conflicts: Int, val held: Int, val keepDeleted: Set<String>)
+    private class Sent(
+        val sent: Int, val conflicts: Int, val held: Int, val keepDeleted: Set<String>, val conflictNames: List<String>,
+    )
 
     private class Local(val id: Long, val etag: String?, val dirty: Boolean, val deleted: Boolean)
 
@@ -55,13 +59,14 @@ class ContactsWriter(private val account: Account, private val provider: Content
     fun sync(book: Book, deletions: Deletions): Counts {
         val up = send(book, deletions)
         val down = receive(book, up.keepDeleted)
-        return down.copy(sent = up.sent, conflicts = up.conflicts, held = up.held)
+        return down.copy(sent = up.sent, conflicts = up.conflicts, held = up.held, conflictNames = up.conflictNames)
     }
 
     /** Sends the changes made on the phone to Proton. */
     private fun send(book: Book, deletions: Deletions): Sent {
         var sent = 0
         var conflicts = 0
+        val conflictNames = ArrayList<String>()
         val created = ArrayList<Long>()
         val changed = ArrayList<Pair<Long, Local>>()
         val deleted = ArrayList<Pair<String, Long>>()
@@ -107,8 +112,9 @@ class ContactsWriter(private val account: Account, private val provider: Content
         }
 
         for ((id, row) in changed) {
+            val contact = read(id)
             try {
-                val entry = JSONObject(book.update(sources.getValue(id), row.etag ?: "", read(id).toString()))
+                val entry = JSONObject(book.update(sources.getValue(id), row.etag ?: "", contact.toString()))
                 provider.update(
                     itemUri(rawUri, id),
                     android.content.ContentValues().apply {
@@ -122,6 +128,7 @@ class ContactsWriter(private val account: Account, private val provider: Content
                 // brought in below; the phone's version is in the trash.
                 if (book.lastFailure() != Mobile.FailConflict) throw e
                 conflicts++
+                contact.optJSONObject("name")?.optString("formatted")?.takeIf { it.isNotBlank() }?.let { conflictNames.add(it) }
             }
         }
 
@@ -132,7 +139,7 @@ class ContactsWriter(private val account: Account, private val provider: Content
             }
             deleted.size > deletions.limit && !deletions.confirmed -> {
                 deleted.forEach { keep.add(it.first) }
-                return Sent(sent, conflicts, deleted.size, keep)
+                return Sent(sent, conflicts, deleted.size, keep, conflictNames)
             }
             else -> for ((source, id) in deleted) {
                 book.delete(source)
@@ -140,7 +147,7 @@ class ContactsWriter(private val account: Account, private val provider: Content
                 sent++
             }
         }
-        return Sent(sent, conflicts, 0, keep)
+        return Sent(sent, conflicts, 0, keep, conflictNames)
     }
 
     /** Brings in the changes made at Proton. keepDeleted are deletions held back. */

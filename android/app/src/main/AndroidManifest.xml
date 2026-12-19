@@ -6,6 +6,7 @@
     <uses-permission android:name="android.permission.WRITE_CONTACTS" />
     <uses-permission android:name="android.permission.READ_SYNC_SETTINGS" />
     <uses-permission android:name="android.permission.WRITE_SYNC_SETTINGS" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
     <!-- No backup: the sessions are encrypted with a key that never leaves
          this phone, so a copy restored elsewhere could not be read. -->
@@ -26,6 +27,11 @@
 
         <activity
             android:name=".TrashActivity"
+            android:exported="false" />
+
+        <!-- The buttons of the notification about deletions held back. -->
+        <receiver
+            android:name=".NotificationActionReceiver"
             android:exported="false" />
 
         <!-- Lists the accounts of this application among the phone's accounts. -->

@@ -36,6 +36,11 @@ class SyncStatus(context: Context, private val account: String) {
         get() = prefs.getBoolean("$account.restore", false)
         set(v) = prefs.edit().putBoolean("$account.restore", v).apply()
 
+    /** When Proton first failed to be reached since the last success; 0 if it was reached. */
+    var unreachableSince: Long
+        get() = prefs.getLong("$account.unreachable", 0L)
+        set(v) = prefs.edit().putLong("$account.unreachable", v).apply()
+
     fun started() = prefs.edit().putBoolean("$account.running", true).apply()
 
     fun succeeded(c: ContactsWriter.Counts) = prefs.edit()
@@ -50,6 +55,7 @@ class SyncStatus(context: Context, private val account: String) {
         .putInt("$account.held", c.held)
         .putString("$account.failure", "")
         .putString("$account.detail", "")
+        .putLong("$account.unreachable", 0L)
         .apply()
 
     fun failed(kind: String, detail: String?) = prefs.edit()

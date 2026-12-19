@@ -36,6 +36,7 @@ class SyncAdapter(context: Context) : AbstractThreadedSyncAdapter(context, true,
         if (slug == null) {
             syncResult.stats.numAuthExceptions++
             status.failed(Mobile.FailSession, null)
+            Notifier.afterFailure(context, account, Mobile.FailSession, null)
             return
         }
 
@@ -43,7 +44,7 @@ class SyncAdapter(context: Context) : AbstractThreadedSyncAdapter(context, true,
         val b = try {
             bridge.openBook(slug)
         } catch (e: Exception) {
-            fail(syncResult, status, bridge.lastFailure(), e)
+            fail(account, syncResult, status, bridge.lastFailure(), e)
             return
         }
         book = b
@@ -56,13 +57,14 @@ class SyncAdapter(context: Context) : AbstractThreadedSyncAdapter(context, true,
             if (deletions.confirmed) status.confirmDeletes = false
             if (deletions.restore) status.restoreDeletes = false
             status.succeeded(counts)
+            Notifier.afterSuccess(context, account, counts)
             syncResult.stats.numInserts += counts.added
             syncResult.stats.numUpdates += counts.changed
             syncResult.stats.numDeletes += counts.removed
             bridge.purgeTrash()
         } catch (e: Exception) {
             val kind = b.lastFailure().ifEmpty { Mobile.FailOther }
-            fail(syncResult, status, kind, e)
+            fail(account, syncResult, status, kind, e)
         } finally {
             b.close()
             book = null
@@ -70,13 +72,14 @@ class SyncAdapter(context: Context) : AbstractThreadedSyncAdapter(context, true,
     }
 
     /** A network failure is retried by Android; a session failure waits for a new sign-in. */
-    private fun fail(syncResult: SyncResult, status: SyncStatus, kind: String, e: Exception) {
+    private fun fail(account: Account, syncResult: SyncResult, status: SyncStatus, kind: String, e: Exception) {
         when (kind) {
             Mobile.FailNetwork -> syncResult.stats.numIoExceptions++
             Mobile.FailSession -> syncResult.stats.numAuthExceptions++
             else -> syncResult.databaseError = true
         }
         status.failed(kind, e.message)
+        Notifier.afterFailure(context, account, kind, e.message)
     }
 
     override fun onSyncCanceled() {
