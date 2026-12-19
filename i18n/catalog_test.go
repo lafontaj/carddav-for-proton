@@ -7,6 +7,8 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+
+	"github.com/lafontaj/carddav-for-proton/i18n"
 )
 
 // The rules every catalog follows, as in the other projects of the
@@ -146,6 +148,28 @@ func TestCatalogs(t *testing.T) {
 					t.Errorf("%s: %q holds U+FE0F", file, id)
 				}
 			}
+		}
+	}
+}
+
+// Every language offered in the list has its catalog, and every catalog
+// is offered.
+func TestEveryLanguageHasItsCatalog(t *testing.T) {
+	offered := map[string]bool{}
+	for _, l := range i18n.Languages {
+		if l.Code == "en" {
+			continue
+		}
+		offered[l.Code] = true
+		if _, err := os.Stat(filepath.Join("locale", l.Code+".po")); err != nil {
+			t.Errorf("%s is offered but has no catalog", l.Code)
+		}
+	}
+	files, _ := filepath.Glob(filepath.Join("locale", "*.po"))
+	for _, f := range files {
+		code := strings.TrimSuffix(filepath.Base(f), ".po")
+		if !offered[code] {
+			t.Errorf("%s has a catalog but is not offered", code)
 		}
 	}
 }

@@ -1,0 +1,933 @@
+# German translation of carddav-for-proton.
+# Machine translation, to be reviewed by a native speaker.
+msgid ""
+msgstr ""
+"Project-Id-Version: carddav-for-proton\n"
+"Language: de\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+msgid "  Location:  http://%s/"
+msgstr "  Adresse:  http://%s/"
+
+msgid "  Password:  %s"
+msgstr "  Passwort:  %s"
+
+msgid "  Password:  shown by: carddav-for-proton info"
+msgstr "  Passwort:  angezeigt von: carddav-for-proton info"
+
+msgid "  User name: %s"
+msgstr "  Benutzername:  %s"
+
+msgid "%d copy older than %d days removed."
+msgid_plural "%d copies older than %d days removed."
+msgstr[0] "%d Kopie älter als %d Tage entfernt."
+msgstr[1] "%d Kopien älter als %d Tage entfernt."
+
+msgid "%d copy removed."
+msgid_plural "%d copies removed."
+msgstr[0] "%d Kopie entfernt."
+msgstr[1] "%d Kopien entfernt."
+
+msgid "%d copy removed; the trash is empty."
+msgid_plural "%d copies removed; the trash is empty."
+msgstr[0] "%d Kopie entfernt; der Papierkorb ist leer."
+msgstr[1] "%d Kopien entfernt; der Papierkorb ist leer."
+
+msgid "%q does not name a copy in the trash"
+msgstr "%q bezeichnet keine Kopie im Papierkorb"
+
+msgid "%q is not a language of this program"
+msgstr "%q ist keine Sprache dieses Programms"
+
+msgid "%q is not a number between 1 and %d"
+msgstr "%q ist keine Zahl zwischen 1 und %d"
+
+msgid "%q is not a number of days"
+msgstr "%q ist keine Anzahl von Tagen"
+
+msgid "%q is not a port between 1024 and 65535"
+msgstr "%q ist kein Port zwischen 1024 und 65535"
+
+msgid "%s is already in use; choose another port"
+msgstr "%s wird bereits verwendet; wählen Sie einen anderen Port"
+
+msgid "%s is not an address of this computer only, such as 127.0.0.1:1086"
+msgstr "%s ist keine Adresse nur dieses Computers, wie 127.0.0.1:1086"
+
+msgid "%s must be a folder that only this account can open"
+msgstr "%s muss ein Ordner sein, den nur dieses Konto öffnen kann"
+
+msgid "(account not given by Proton)"
+msgstr "(Konto von Proton nicht angegeben)"
+
+msgid "(never shown; copy it)"
+msgstr "(nie angezeigt; kopieren Sie es)"
+
+msgid "A running service applies the change within a few seconds."
+msgstr "Ein laufender Dienst übernimmt die Änderung innerhalb weniger Sekunden."
+
+msgid "Add a book"
+msgstr "Adressbuch hinzufügen"
+
+msgid "Add a book…"
+msgstr "Adressbuch hinzufügen…"
+
+msgid "Address copied. Waiting for the sign-in…"
+msgstr "Adresse kopiert. Warten auf die Anmeldung…"
+
+msgid "Apply"
+msgstr "Anwenden"
+
+msgid "Automatic (language of the session)"
+msgstr "Automatisch (Sprache der Sitzung)"
+
+msgid "Book %q (%s) added."
+msgstr "Adressbuch %q (%s) hinzugefügt."
+
+msgid "Book %q is now read-only."
+msgstr "Adressbuch %q ist jetzt schreibgeschützt."
+
+msgid "Book %q is now writable: Thunderbird can create, change and delete its contacts. A deleted contact is first copied to the trash."
+msgstr "Adressbuch %q ist jetzt beschreibbar: Thunderbird kann seine Kontakte erstellen, ändern und löschen. Ein gelöschter Kontakt wird zuerst in den Papierkorb kopiert."
+
+msgid "Book %q removed."
+msgstr "Adressbuch %q entfernt."
+
+msgid "Book:"
+msgstr "Adressbuch:"
+
+msgid "Books"
+msgstr "Adressbücher"
+
+msgid "Books:"
+msgstr "Adressbücher:"
+
+msgid "Cancel"
+msgstr "Abbrechen"
+
+msgid "Change"
+msgstr "Ändern"
+
+msgid "Change the password"
+msgstr "Passwort ändern"
+
+msgid "Change the password…"
+msgstr "Passwort ändern…"
+
+msgid "Choose a book"
+msgstr "Wählen Sie ein Adressbuch"
+
+msgid "Choose a book to see the copies of its deleted contacts."
+msgstr "Wählen Sie ein Adressbuch, um die Kopien seiner gelöschten Kontakte zu sehen."
+
+msgid "Close"
+msgstr "Schließen"
+
+msgid "Continue"
+msgstr "Weiter"
+
+msgid "Copied"
+msgstr "Kopiert"
+
+msgid "Copies are kept until you remove them."
+msgstr "Kopien werden aufbewahrt, bis Sie sie entfernen."
+
+msgid "Copies are now kept until you remove them."
+msgstr "Kopien werden jetzt aufbewahrt, bis Sie sie entfernen."
+
+msgid "Copies are now removed after %d day."
+msgid_plural "Copies are now removed after %d days."
+msgstr[0] "Kopien werden jetzt nach %d Tag entfernt."
+msgstr[1] "Kopien werden jetzt nach %d Tagen entfernt."
+
+msgid "Copies are removed after %d day."
+msgid_plural "Copies are removed after %d days."
+msgstr[0] "Kopien werden nach %d Tag entfernt."
+msgstr[1] "Kopien werden nach %d Tagen entfernt."
+
+msgid "Copies of deleted contacts are kept until you remove them."
+msgstr "Kopien gelöschter Kontakte werden aufbewahrt, bis Sie sie entfernen."
+
+msgid "Copies of deleted contacts are removed after %d day."
+msgid_plural "Copies of deleted contacts are removed after %d days."
+msgstr[0] "Kopien gelöschter Kontakte werden nach %d Tag entfernt."
+msgstr[1] "Kopien gelöschter Kontakte werden nach %d Tagen entfernt."
+
+msgid "Copy"
+msgstr "Kopieren"
+
+msgid "Copy the address"
+msgstr "Adresse kopieren"
+
+msgid "Copy the journal"
+msgstr "Protokoll kopieren"
+
+msgid "Disconnect"
+msgstr "Trennen"
+
+msgid ""
+"Disconnect the book “%s” (%s)?\n"
+"\n"
+"The session is closed at Proton and the service stops serving this book. Thunderbird keeps the book in its list until you remove it there; it can no longer synchronise it.\n"
+"The contacts stay as they are at Proton; nothing is deleted there.\n"
+"The copies in this book's trash are kept.\n"
+"\n"
+"To see this account again, add the book anew."
+msgstr ""
+"Das Adressbuch „%s“ (%s) trennen?\n"
+"\n"
+"Die Sitzung wird bei Proton geschlossen, und der Dienst stellt dieses Adressbuch nicht mehr bereit. Thunderbird behält das Adressbuch in seiner Liste, bis Sie es dort entfernen; es kann es nicht mehr synchronisieren.\n"
+"Die Kontakte bleiben bei Proton unverändert; dort wird nichts gelöscht.\n"
+"Die Kopien im Papierkorb dieses Adressbuchs bleiben erhalten.\n"
+"\n"
+"Um dieses Konto wieder zu sehen, fügen Sie das Adressbuch erneut hinzu."
+
+msgid "Disconnected"
+msgstr "Getrennt"
+
+msgid "Disconnect…"
+msgstr "Trennen…"
+
+msgid "Each account of this computer needs its own port. The new port applies when the service restarts; Thunderbird's books must then be given the new location."
+msgstr "Jedes Konto dieses Computers braucht einen eigenen Port. Der neue Port gilt ab dem Neustart des Dienstes; danach muss den Adressbüchern in Thunderbird die neue Adresse gegeben werden."
+
+msgid "Empty"
+msgstr "Leeren"
+
+msgid "Empty the trash"
+msgstr "Papierkorb leeren"
+
+msgid "Empty the trash…"
+msgstr "Papierkorb leeren…"
+
+msgid "Entry in the menu (Internet)"
+msgstr "Eintrag im Menü (Internet)"
+
+msgid "Folder not opened"
+msgstr "Ordner nicht geöffnet"
+
+msgid "Folder of the copies: %s"
+msgstr "Ordner der Kopien: %s"
+
+msgid "Folder: %s"
+msgstr "Ordner: %s"
+
+msgid "If Proton offers several accounts, choose the one this book is for: the first account to sign in on this page gets the book."
+msgstr "Wenn Proton mehrere Konten anbietet, wählen Sie das Konto, für das dieses Adressbuch bestimmt ist: Das erste Konto, das sich auf dieser Seite anmeldet, erhält das Adressbuch."
+
+msgid "If the browser did not open, open this address (it also works from another device):"
+msgstr "Falls sich der Browser nicht geöffnet hat, öffnen Sie diese Adresse (sie funktioniert auch auf einem anderen Gerät):"
+
+msgid "Install this version"
+msgstr "Diese Version installieren"
+
+msgid "Installed"
+msgstr "Installiert"
+
+msgid "Installed in %s, but another version than the one running this window. Install this version to replace it."
+msgstr "Installiert in %s, aber in einer anderen Version als der dieses Fensters. Installieren Sie diese Version, um sie zu ersetzen."
+
+msgid "Installed in %s: the version running this window."
+msgstr "Installiert in %s: die Version dieses Fensters."
+
+msgid "Installed program: %s"
+msgstr "Installiertes Programm: %s"
+
+msgid "Installed program: not installed"
+msgstr "Installiertes Programm: nicht installiert"
+
+msgid "Installed program: version unknown"
+msgstr "Installiertes Programm: Version unbekannt"
+
+msgid "Language"
+msgstr "Sprache"
+
+msgid "Language of the window, the journal and the commands:"
+msgstr "Sprache des Fensters, des Protokolls und der Befehle:"
+
+msgid "Later"
+msgstr "Später"
+
+msgid "Latest lines of the service's journal:"
+msgstr "Letzte Zeilen des Dienstprotokolls:"
+
+msgid "Linger is off: the service starts when you sign in."
+msgstr "Linger ist aus: Der Dienst startet, wenn Sie sich anmelden."
+
+msgid "Linger is on: the service starts with the computer and waits for your keyring."
+msgstr "Linger ist an: Der Dienst startet mit dem Computer und wartet auf Ihren Schlüsselbund."
+
+msgid "Linger lets systemd start the service when the computer starts, before you sign in; the service then waits for your keyring. Turning it on needs the administrator password, in a terminal:"
+msgstr "Linger erlaubt systemd, den Dienst beim Start des Computers zu starten, bevor Sie sich anmelden; der Dienst wartet dann auf Ihren Schlüsselbund. Zum Einschalten ist das Administratorpasswort nötig, in einem Terminal:"
+
+msgid "Loading the contacts…"
+msgstr "Kontakte werden geladen…"
+
+msgid "Location:"
+msgstr "Adresse:"
+
+msgid "Lower-case letters, digits and dashes; it names the book in the address."
+msgstr "Kleinbuchstaben, Ziffern und Bindestriche; der Name bezeichnet das Adressbuch in der Adresse."
+
+msgid "Name shown in Thunderbird"
+msgstr "In Thunderbird angezeigter Name"
+
+msgid "No book yet."
+msgstr "Noch kein Adressbuch."
+
+msgid "No book yet. Add one to see the contacts of a Proton account in Thunderbird."
+msgstr "Noch kein Adressbuch. Fügen Sie eines hinzu, um die Kontakte eines Proton-Kontos in Thunderbird zu sehen."
+
+msgid "No book yet. Add one with: carddav-for-proton login <book>"
+msgstr "Noch kein Adressbuch. Fügen Sie eines hinzu mit: carddav-for-proton login <adressbuch>"
+
+msgid "No stored session for this book."
+msgstr "Keine gespeicherte Sitzung für dieses Adressbuch."
+
+msgid "Not changed"
+msgstr "Nicht geändert"
+
+msgid "Not disconnected"
+msgstr "Nicht getrennt"
+
+msgid "Not installed"
+msgstr "Nicht installiert"
+
+msgid "Not installed yet. Installing copies this program to %s, where the service, the menu and the shortcuts find it."
+msgstr "Noch nicht installiert. Die Installation kopiert dieses Programm nach %s, wo der Dienst, das Menü und die Verknüpfungen es finden."
+
+msgid "Not removed"
+msgstr "Nicht entfernt"
+
+msgid "Not restarted"
+msgstr "Nicht neu gestartet"
+
+msgid "Not served: %s"
+msgstr "Nicht bereitgestellt: %s"
+
+msgid "Nothing selected"
+msgstr "Nichts ausgewählt"
+
+msgid "Open in the default browser"
+msgstr "Im Standardbrowser öffnen"
+
+msgid "Open the folder"
+msgstr "Ordner öffnen"
+
+msgid "Open the window"
+msgstr "Fenster öffnen"
+
+msgid "Open this address in the browser where the right Proton account can sign in, then sign in there. It also works in another browser profile or on another device."
+msgstr "Öffnen Sie diese Adresse in dem Browser, in dem sich das richtige Proton-Konto anmelden kann, und melden Sie sich dort an. Sie funktioniert auch in einem anderen Browserprofil oder auf einem anderen Gerät."
+
+msgid "Password changed"
+msgstr "Passwort geändert"
+
+msgid "Password not changed"
+msgstr "Passwort nicht geändert"
+
+msgid "Password:"
+msgstr "Passwort:"
+
+msgid "Port"
+msgstr "Port"
+
+msgid "Port changed"
+msgstr "Port geändert"
+
+msgid "Port of the service:"
+msgstr "Port des Dienstes:"
+
+msgid "Program"
+msgstr "Programm"
+
+msgid "Proton %s"
+msgstr "Proton %s"
+
+msgid "Proton account: %s · short name: %s"
+msgstr "Proton-Konto: %s · Kurzname: %s"
+
+msgid "Proton client: %s"
+msgstr "Proton-Client: %s"
+
+msgid "Proton contacts for Thunderbird"
+msgstr "Proton-Kontakte für Thunderbird"
+
+msgid "Proton contacts in Thunderbird, through a local CardDAV service"
+msgstr "Proton-Kontakte in Thunderbird, über einen lokalen CardDAV-Dienst"
+
+msgid "Proton did not confirm the sign-out (%v); the session will expire on its own."
+msgstr "Proton hat die Abmeldung nicht bestätigt (%v); die Sitzung läuft von selbst ab."
+
+msgid "Proton refused to resume the session (%v); run: carddav-for-proton login %s"
+msgstr "Proton hat die Wiederaufnahme der Sitzung abgelehnt (%v); führen Sie aus: carddav-for-proton login %s"
+
+msgid "Proton refused to start a browser sign-in"
+msgstr "Proton hat die Anmeldung über den Browser abgelehnt"
+
+msgid "Quit"
+msgstr "Beenden"
+
+msgid "Refresh"
+msgstr "Aktualisieren"
+
+msgid "Remove"
+msgstr "Entfernen"
+
+msgid "Remove %d copy from the trash? The contact it holds can then no longer be restored."
+msgid_plural "Remove %d copies from the trash? The contacts they hold can then no longer be restored."
+msgstr[0] "%d Kopie aus dem Papierkorb entfernen? Der Kontakt darin kann dann nicht mehr wiederhergestellt werden."
+msgstr[1] "%d Kopien aus dem Papierkorb entfernen? Die Kontakte darin können dann nicht mehr wiederhergestellt werden."
+
+msgid "Remove copies"
+msgstr "Kopien entfernen"
+
+msgid "Remove copies automatically after"
+msgstr "Kopien automatisch entfernen nach"
+
+msgid "Remove older copies"
+msgstr "Ältere Kopien entfernen"
+
+msgid "Remove the %d copy of this book's trash? The contact it holds can then no longer be restored."
+msgid_plural "Remove all %d copies of this book's trash? The contacts they hold can then no longer be restored."
+msgstr[0] "%d Kopie, die einzige im Papierkorb dieses Adressbuchs, entfernen? Der Kontakt darin kann dann nicht mehr wiederhergestellt werden."
+msgstr[1] "Alle %d Kopien im Papierkorb dieses Adressbuchs entfernen? Die Kontakte darin können dann nicht mehr wiederhergestellt werden."
+
+msgid "Remove the copies deleted more than %d day ago? The contacts they hold can then no longer be restored."
+msgid_plural "Remove the copies deleted more than %d days ago? The contacts they hold can then no longer be restored."
+msgstr[0] "Die vor mehr als %d Tag gelöschten Kopien entfernen? Die Kontakte darin können dann nicht mehr wiederhergestellt werden."
+msgstr[1] "Die vor mehr als %d Tagen gelöschten Kopien entfernen? Die Kontakte darin können dann nicht mehr wiederhergestellt werden."
+
+msgid "Remove the copies older than"
+msgstr "Kopien entfernen, die älter sind als"
+
+msgid "Remove the selected copies…"
+msgstr "Ausgewählte Kopien entfernen…"
+
+msgid "Removed: %s"
+msgstr "Entfernt: %s"
+
+msgid "Remove…"
+msgstr "Entfernen…"
+
+msgid ""
+"Replace the password Thunderbird uses?\n"
+"\n"
+"The service checks the new password at once. Thunderbird does not ask for it: it stops synchronising the books without saying so, until its saved password is replaced by hand.\n"
+"\n"
+"Your Proton password and sessions are not affected."
+msgstr ""
+"Das Passwort ersetzen, das Thunderbird verwendet?\n"
+"\n"
+"Der Dienst prüft das neue Passwort sofort. Thunderbird fragt nicht danach: Es hört ohne Hinweis auf, die Adressbücher zu synchronisieren, bis sein gespeichertes Passwort von Hand ersetzt wird.\n"
+"\n"
+"Ihr Proton-Passwort und Ihre Sitzungen sind nicht betroffen."
+
+msgid "Restart"
+msgstr "Neu starten"
+
+msgid "Restart the service"
+msgstr "Dienst neu starten"
+
+msgid "Run the service in the background, started by systemd"
+msgstr "Den Dienst im Hintergrund laufen lassen, gestartet von systemd"
+
+msgid "Served: %d contact."
+msgid_plural "Served: %d contacts."
+msgstr[0] "Bereitgestellt: %d Kontakt."
+msgstr[1] "Bereitgestellt: %d Kontakte."
+
+msgid "Service"
+msgstr "Dienst"
+
+msgid "Service not started"
+msgstr "Dienst nicht gestartet"
+
+msgid "Service: %s"
+msgstr "Dienst: %s"
+
+msgid "Service: not running"
+msgstr "Dienst: läuft nicht"
+
+msgid "Session and desktop"
+msgstr "Sitzung und Desktop"
+
+msgid "Session closed at Proton."
+msgstr "Sitzung bei Proton geschlossen."
+
+msgid "Settings"
+msgstr "Einstellungen"
+
+msgid "Settings file: %s"
+msgstr "Einstellungsdatei: %s"
+
+msgid "Short name"
+msgstr "Kurzname"
+
+msgid "Shortcut on the desktop"
+msgstr "Verknüpfung auf dem Desktop"
+
+msgid "Show the icon in the system tray when the session opens"
+msgstr "Das Symbol beim Öffnen der Sitzung im Systembereich anzeigen"
+
+msgid "Sign in again with the same Proton account. Open this address in the browser where that account can sign in."
+msgstr "Melden Sie sich erneut mit demselben Proton-Konto an. Öffnen Sie diese Adresse in dem Browser, in dem sich dieses Konto anmelden kann."
+
+msgid "Sign in again…"
+msgstr "Erneut anmelden…"
+
+msgid "Sign in on Proton's page in your browser. Keep this terminal open."
+msgstr "Melden Sie sich auf der Proton-Seite in Ihrem Browser an. Lassen Sie dieses Terminal offen."
+
+msgid "Sign in to Proton"
+msgstr "Bei Proton anmelden"
+
+msgid "Sign-in failed"
+msgstr "Anmeldung fehlgeschlagen"
+
+msgid "Sign-in not started"
+msgstr "Anmeldung nicht gestartet"
+
+msgid "Signed in"
+msgstr "Angemeldet"
+
+msgid ""
+"Signed in to %s.\n"
+"%d contact can be read.\n"
+"The book “%s” is ready in Thunderbird within a few seconds."
+msgid_plural ""
+"Signed in to %s.\n"
+"%d contacts can be read.\n"
+"The book “%s” is ready in Thunderbird within a few seconds."
+msgstr[0] ""
+"Angemeldet bei %s.\n"
+"%d Kontakt kann gelesen werden.\n"
+"Das Adressbuch „%s“ ist in wenigen Sekunden in Thunderbird bereit."
+msgstr[1] ""
+"Angemeldet bei %s.\n"
+"%d Kontakte können gelesen werden.\n"
+"Das Adressbuch „%s“ ist in wenigen Sekunden in Thunderbird bereit."
+
+msgid "Signed in to %s. %d contact can be read."
+msgid_plural "Signed in to %s. %d contacts can be read."
+msgstr[0] "Angemeldet bei %s. %d Kontakt kann gelesen werden."
+msgstr[1] "Angemeldet bei %s. %d Kontakte können gelesen werden."
+
+msgid "Signed in. %d contact can be read."
+msgid_plural "Signed in. %d contacts can be read."
+msgstr[0] "Angemeldet. %d Kontakt kann gelesen werden."
+msgstr[1] "Angemeldet. %d Kontakte können gelesen werden."
+
+msgid "Start the service"
+msgstr "Dienst starten"
+
+msgid "State"
+msgstr "Zustand"
+
+msgid "The book “%s” is removed, and its session is closed at Proton."
+msgstr "Das Adressbuch „%s“ ist entfernt, und seine Sitzung ist bei Proton geschlossen."
+
+msgid ""
+"The book “%s” is removed.\n"
+"%s"
+msgstr ""
+"Das Adressbuch „%s“ ist entfernt.\n"
+"%s"
+
+msgid "The installed program is another version than this window."
+msgstr "Das installierte Programm hat eine andere Version als dieses Fenster."
+
+msgid "The lines of the journal are in the clipboard."
+msgstr "Die Zeilen des Protokolls sind in der Zwischenablage."
+
+msgid "The location is in the clipboard."
+msgstr "Die Adresse ist in der Zwischenablage."
+
+msgid "The password is changed. A running service checks the new one within a few seconds."
+msgstr "Das Passwort ist geändert. Ein laufender Dienst prüft das neue innerhalb weniger Sekunden."
+
+msgid "The password is in the clipboard. Paste it in Thunderbird, then copy something else so that it does not stay there."
+msgstr "Das Passwort ist in der Zwischenablage. Fügen Sie es in Thunderbird ein und kopieren Sie dann etwas anderes, damit es dort nicht bleibt."
+
+msgid "The password only protects your books from the other accounts of this computer; it is not your Proton password."
+msgstr "Das Passwort schützt Ihre Adressbücher nur vor den anderen Konten dieses Computers; es ist nicht Ihr Proton-Passwort."
+
+msgid "The program is installed in %s."
+msgstr "Das Programm ist in %s installiert."
+
+msgid "The service does not answer as expected: %v"
+msgstr "Der Dienst antwortet nicht wie erwartet: %v"
+
+msgid ""
+"The service is not running, so Thunderbird cannot reach the contacts and nothing can be changed here. Start it in a terminal with:\n"
+"%s"
+msgstr ""
+"Der Dienst läuft nicht: Thunderbird erreicht die Kontakte nicht, und hier kann nichts geändert werden. Starten Sie ihn in einem Terminal mit:\n"
+"%s"
+
+msgid "The service is not running."
+msgstr "Der Dienst läuft nicht."
+
+msgid "The service is running (%s), on http://%s/."
+msgstr "Der Dienst läuft (%s), unter http://%s/."
+
+msgid "The service is running. Thunderbird reaches it at http://%s/."
+msgstr "Der Dienst läuft. Thunderbird erreicht ihn unter http://%s/."
+
+msgid "The service runs another version than this window."
+msgstr "Der Dienst läuft in einer anderen Version als dieses Fenster."
+
+msgid "The service uses %s from its next start."
+msgstr "Der Dienst verwendet %s ab seinem nächsten Start."
+
+msgid "The service uses %s from its next start. Restart it now? Thunderbird's books must then be given the new location."
+msgstr "Der Dienst verwendet %s ab seinem nächsten Start. Jetzt neu starten? Danach muss den Adressbüchern in Thunderbird die neue Adresse gegeben werden."
+
+msgid "The service waits for the keyring to be unlocked, which happens when you sign in to your session."
+msgstr "Der Dienst wartet auf das Entsperren des Schlüsselbunds, das bei der Anmeldung an Ihrer Sitzung geschieht."
+
+msgid "The service was restarted with it."
+msgstr "Der Dienst wurde damit neu gestartet."
+
+msgid "The trash of %q is empty."
+msgstr "Der Papierkorb von %q ist leer."
+
+msgid "The trash of this book is empty."
+msgstr "Der Papierkorb dieses Adressbuchs ist leer."
+
+msgid "The user name is in the clipboard."
+msgstr "Der Benutzername ist in der Zwischenablage."
+
+msgid "This window: %s"
+msgstr "Dieses Fenster: %s"
+
+msgid "Thunderbird"
+msgstr "Thunderbird"
+
+msgid "Thunderbird does not ask for it: in Thunderbird's Settings, Privacy & Security, Saved Passwords, replace the password of the entry http://%s (carddav-for-proton), user name carddav. See the new one with: carddav-for-proton info"
+msgstr "Thunderbird fragt nicht danach: Ersetzen Sie in den Einstellungen von Thunderbird unter Datenschutz & Sicherheit, Gespeicherte Passwörter, das Passwort des Eintrags http://%s (carddav-for-proton), Benutzername carddav. Das neue zeigt: carddav-for-proton info"
+
+msgid ""
+"Thunderbird does not ask for the new password. To give it:\n"
+"1. copy it with the Copy button of the Password line;\n"
+"2. in Thunderbird, open Settings, then Privacy & Security, then Saved Passwords;\n"
+"3. find the entry %s (carddav-for-proton), user name carddav;\n"
+"4. click in its password field, erase it and paste the new one.\n"
+"The books of this service share this entry."
+msgstr ""
+"Thunderbird fragt nicht nach dem neuen Passwort. So geben Sie es ein:\n"
+"1. Kopieren Sie es mit der Schaltfläche Kopieren der Zeile Passwort;\n"
+"2. öffnen Sie in Thunderbird Einstellungen, dann Datenschutz & Sicherheit, dann Gespeicherte Passwörter;\n"
+"3. suchen Sie den Eintrag %s (carddav-for-proton), Benutzername carddav;\n"
+"4. klicken Sie in sein Passwortfeld, löschen Sie es und fügen Sie das neue ein.\n"
+"Die Adressbücher dieses Dienstes teilen sich diesen Eintrag."
+
+msgid "Thunderbird may change, add and delete contacts"
+msgstr "Thunderbird darf Kontakte ändern, hinzufügen und löschen"
+
+msgid "Thunderbird settings (New Address Book > Add CardDAV Address Book):"
+msgstr "Einstellungen für Thunderbird (Neues Adressbuch > CardDAV-Adressbuch hinzufügen):"
+
+msgid "Tick the copies to remove first."
+msgstr "Markieren Sie zuerst die zu entfernenden Kopien."
+
+msgid "To add the books in Thunderbird: open the address book, choose New Address Book, then Add CardDAV Address Book. Enter the user name and the location below, then the password when Thunderbird asks for it. Thunderbird then offers the books of this service: tick those to add."
+msgstr "Um die Adressbücher in Thunderbird hinzuzufügen: Öffnen Sie das Adressbuch, wählen Sie Neues Adressbuch und dann CardDAV-Adressbuch hinzufügen. Geben Sie den Benutzernamen und die Adresse unten ein, dann das Passwort, wenn Thunderbird danach fragt. Thunderbird bietet dann die Adressbücher dieses Dienstes an: Markieren Sie die hinzuzufügenden."
+
+msgid "To restore a contact, import its copy into the book in Thunderbird: it goes back to Proton."
+msgstr "Um einen Kontakt wiederherzustellen, importieren Sie seine Kopie in Thunderbird in das Adressbuch: Er geht zurück zu Proton."
+
+msgid "To restore a contact, import its file into the book in Thunderbird."
+msgstr "Um einen Kontakt wiederherzustellen, importieren Sie seine Datei in Thunderbird in das Adressbuch."
+
+msgid "Trash"
+msgstr "Papierkorb"
+
+msgid "Trash not read"
+msgstr "Papierkorb nicht gelesen"
+
+msgid "User name:"
+msgstr "Benutzername:"
+
+msgid "Waiting for the service to take it up…"
+msgstr "Warten, bis der Dienst es übernimmt…"
+
+msgid "Waiting for the service…"
+msgstr "Warten auf den Dienst…"
+
+msgid "Waiting for the sign-in…"
+msgstr "Warten auf die Anmeldung…"
+
+msgid "Whether the service starts before you sign in (linger) cannot be read."
+msgstr "Ob der Dienst vor Ihrer Anmeldung startet (Linger), kann nicht gelesen werden."
+
+msgid "a number of days cannot be negative"
+msgstr "eine Anzahl von Tagen kann nicht negativ sein"
+
+msgid "a service is already running for this account"
+msgstr "für dieses Konto läuft bereits ein Dienst"
+
+msgid "account not known yet"
+msgstr "Konto noch nicht bekannt"
+
+msgid "book %s: %d contact ready in %s (index %s, %d read from Proton in all, %d for the index)"
+msgid_plural "book %s: %d contacts ready in %s (index %s, %d read from Proton in all, %d for the index)"
+msgstr[0] "Adressbuch %s: %d Kontakt bereit in %s (Index %s, %d insgesamt von Proton gelesen, %d für den Index)"
+msgstr[1] "Adressbuch %s: %d Kontakte bereit in %s (Index %s, %d insgesamt von Proton gelesen, %d für den Index)"
+
+msgid "book %s: %d copy older than %d days removed from the trash"
+msgid_plural "book %s: %d copies older than %d days removed from the trash"
+msgstr[0] "Adressbuch %s: %d Kopie älter als %d Tage aus dem Papierkorb entfernt"
+msgstr[1] "Adressbuch %s: %d Kopien älter als %d Tage aus dem Papierkorb entfernt"
+
+msgid "book %s: Proton revoked the session; run: carddav-for-proton login %s"
+msgstr "Adressbuch %s: Proton hat die Sitzung widerrufen; führen Sie aus: carddav-for-proton login %s"
+
+msgid "book %s: change refused: %v"
+msgstr "Adressbuch %s: Änderung abgelehnt: %v"
+
+msgid "book %s: contact %s changed"
+msgstr "Adressbuch %s: Kontakt %s geändert"
+
+msgid "book %s: contact %s created"
+msgstr "Adressbuch %s: Kontakt %s erstellt"
+
+msgid "book %s: contact %s deleted, copy kept in %s"
+msgstr "Adressbuch %s: Kontakt %s gelöscht, Kopie aufbewahrt in %s"
+
+msgid "book %s: contact %s not deleted: a card cannot be read"
+msgstr "Adressbuch %s: Kontakt %s nicht gelöscht: eine Karte ist nicht lesbar"
+
+msgid "book %s: contact %s not deleted: no copy kept: %v"
+msgstr "Adressbuch %s: Kontakt %s nicht gelöscht: keine Kopie aufbewahrt: %v"
+
+msgid "book %s: contact %s not prefetched: %v"
+msgstr "Adressbuch %s: Kontakt %s nicht vorab geladen: %v"
+
+msgid "book %s: contact %s served with problems: %s"
+msgstr "Adressbuch %s: Kontakt %s mit Problemen bereitgestellt: %s"
+
+msgid "book %s: copy %s left in the trash: %v"
+msgstr "Adressbuch %s: Kopie %s im Papierkorb belassen: %v"
+
+msgid "book %s: could not store the renewed session: %v"
+msgstr "Adressbuch %s: die erneuerte Sitzung konnte nicht gespeichert werden: %v"
+
+msgid "book %s: index cache not saved: %v"
+msgstr "Adressbuch %s: Index-Cache nicht gespeichert: %v"
+
+msgid "book %s: index cache unreadable, rebuilding it: %v"
+msgstr "Adressbuch %s: Index-Cache nicht lesbar, wird neu aufgebaut: %v"
+
+msgid "book %s: index not built: %v"
+msgstr "Adressbuch %s: Index nicht aufgebaut: %v"
+
+msgid "book %s: index not refreshed after a change: %v"
+msgstr "Adressbuch %s: Index nach einer Änderung nicht aktualisiert: %v"
+
+msgid "book %s: no longer served"
+msgstr "Adressbuch %s: wird nicht mehr bereitgestellt"
+
+msgid "book %s: not served: %v"
+msgstr "Adressbuch %s: nicht bereitgestellt: %v"
+
+msgid "book %s: now read-only"
+msgstr "Adressbuch %s: jetzt schreibgeschützt"
+
+msgid "book %s: now writable"
+msgstr "Adressbuch %s: jetzt beschreibbar"
+
+msgid "book %s: session resumed, read-only"
+msgstr "Adressbuch %s: Sitzung wieder aufgenommen, schreibgeschützt"
+
+msgid "book %s: session resumed, writable"
+msgstr "Adressbuch %s: Sitzung wieder aufgenommen, beschreibbar"
+
+msgid "book %s: trash not emptied: %v"
+msgstr "Adressbuch %s: Papierkorb nicht geleert: %v"
+
+msgid "book name %q: use lower-case letters, digits and dashes, such as \"personal\""
+msgstr "Name des Adressbuchs %q: verwenden Sie Kleinbuchstaben, Ziffern und Bindestriche, wie \"privat\""
+
+msgid "books left as they are: %v"
+msgstr "Adressbücher unverändert gelassen: %v"
+
+msgid "browser sign-in not completed"
+msgstr "Anmeldung über den Browser nicht abgeschlossen"
+
+msgid "cannot listen on %s; if another account of this computer uses this port, choose another one in the Settings tab"
+msgstr "%s kann nicht abgehört werden; falls ein anderes Konto dieses Computers diesen Port verwendet, wählen Sie im Reiter Einstellungen einen anderen"
+
+msgid "cannot locate the settings: %v"
+msgstr "die Einstellungen sind nicht auffindbar: %v"
+
+msgid "control socket"
+msgstr "Steuerkanal"
+
+msgid "could not create the local password"
+msgstr "das lokale Passwort konnte nicht erstellt werden"
+
+msgid "could not remove the session from the keyring"
+msgstr "die Sitzung konnte nicht aus dem Schlüsselbund entfernt werden"
+
+msgid "days"
+msgstr "Tage"
+
+msgid "days (0 = never)"
+msgstr "Tage (0 = nie)"
+
+msgid "error: %v"
+msgstr "Fehler: %v"
+
+msgid "install the program first"
+msgstr "installieren Sie zuerst das Programm"
+
+msgid "keyring unlocked"
+msgstr "Schlüsselbund entsperrt"
+
+msgid "lower-case letters, digits and dashes"
+msgstr "Kleinbuchstaben, Ziffern und Bindestriche"
+
+msgid "modified"
+msgstr "geändert"
+
+msgid "no book named %q"
+msgstr "kein Adressbuch namens %q"
+
+msgid "no book to serve yet; add one with: carddav-for-proton login <book>"
+msgstr "noch kein Adressbuch bereitzustellen; fügen Sie eines hinzu mit: carddav-for-proton login <adressbuch>"
+
+msgid "no free port from %s to %d"
+msgstr "kein freier Port von %s bis %d"
+
+msgid "no number given"
+msgstr "keine Nummer angegeben"
+
+msgid "no session in the keyring (%v); run: carddav-for-proton login %s"
+msgstr "keine Sitzung im Schlüsselbund (%v); führen Sie aus: carddav-for-proton login %s"
+
+msgid "no such sign-in"
+msgstr "keine solche Anmeldung"
+
+msgid "not served: %s"
+msgstr "nicht bereitgestellt: %s"
+
+msgid "preparing: loading the contacts"
+msgstr "in Vorbereitung: Kontakte werden geladen"
+
+msgid "read-only"
+msgstr "schreibgeschützt"
+
+msgid "served, %d contact"
+msgid_plural "served, %d contacts"
+msgstr[0] "bereitgestellt, %d Kontakt"
+msgstr[1] "bereitgestellt, %d Kontakte"
+
+msgid "serving %d book on http://%s/"
+msgid_plural "serving %d books on http://%s/"
+msgstr[0] "%d Adressbuch bereitgestellt unter http://%s/"
+msgstr[1] "%d Adressbücher bereitgestellt unter http://%s/"
+
+msgid "session stored, but the settings could not be written"
+msgstr "Sitzung gespeichert, aber die Einstellungen konnten nicht geschrieben werden"
+
+msgid "settings unreadable, books left as they are: %v"
+msgstr "Einstellungen nicht lesbar, Adressbücher unverändert gelassen: %v"
+
+msgid "signed in, but the contacts cannot be read; the session was closed"
+msgstr "angemeldet, aber die Kontakte sind nicht lesbar; die Sitzung wurde geschlossen"
+
+msgid "starting carddav-for-proton %s"
+msgstr "carddav-for-proton %s wird gestartet"
+
+msgid "stopping"
+msgstr "wird beendet"
+
+msgid "such as: Proton personal"
+msgstr "zum Beispiel: Proton privat"
+
+msgid "such as: personal"
+msgstr "zum Beispiel: privat"
+
+msgid "the contacts could not be read: %v"
+msgstr "die Kontakte konnten nicht gelesen werden: %v"
+
+msgid "the keyring refused the session, which was closed"
+msgstr "der Schlüsselbund hat die Sitzung abgelehnt; sie wurde geschlossen"
+
+msgid "the listening address changed to %s; restart the service for it to take effect"
+msgstr "die Abhöradresse ist jetzt %s; starten Sie den Dienst neu, damit sie gilt"
+
+msgid "the local password was changed; give the new one to each book in Thunderbird"
+msgstr "das lokale Passwort wurde geändert; geben Sie das neue jedem Adressbuch in Thunderbird"
+
+msgid "the service is not installed: tick it in the Settings tab"
+msgstr "der Dienst ist nicht installiert: aktivieren Sie ihn im Reiter Einstellungen"
+
+msgid "trash not emptied: %v"
+msgstr "Papierkorb nicht geleert: %v"
+
+msgid "trash: copies are now kept until removed by hand"
+msgstr "Papierkorb: Kopien werden jetzt aufbewahrt, bis sie von Hand entfernt werden"
+
+msgid "trash: copies are now removed after %d day"
+msgid_plural "trash: copies are now removed after %d days"
+msgstr[0] "Papierkorb: Kopien werden jetzt nach %d Tag entfernt"
+msgstr[1] "Papierkorb: Kopien werden jetzt nach %d Tagen entfernt"
+
+msgid "unreadable request: %v"
+msgstr "unlesbare Anfrage: %v"
+
+msgid ""
+"usage:\n"
+"  carddav-for-proton                                  open the window\n"
+"  carddav-for-proton --tray                           only show the icon in the system tray\n"
+"  carddav-for-proton login <book> [\"Display name\"]   sign in through the browser\n"
+"  carddav-for-proton serve                            run the service\n"
+"  carddav-for-proton status                           ask the running service what it serves\n"
+"  carddav-for-proton info                             show the Thunderbird settings\n"
+"  carddav-for-proton write <book> on|off              let Thunderbird change contacts, or not\n"
+"  carddav-for-proton trash list <book>                show the copies of deleted contacts\n"
+"  carddav-for-proton trash remove <book> <n>...       remove the copies numbered n\n"
+"  carddav-for-proton trash empty <book> [days]        remove every copy, or those older than days\n"
+"  carddav-for-proton trash keep <days>                remove copies after days (0: never)\n"
+"  carddav-for-proton password change                  replace the password Thunderbird uses\n"
+"  carddav-for-proton logout <book>                    sign out and forget the book\n"
+"  carddav-for-proton version                          show the version of this program\n"
+msgstr ""
+"Verwendung:\n"
+"  carddav-for-proton                                  das Fenster öffnen\n"
+"  carddav-for-proton --tray                           nur das Symbol im Systembereich anzeigen\n"
+"  carddav-for-proton login <adressbuch> [\"Angezeigter Name\"]  über den Browser anmelden\n"
+"  carddav-for-proton serve                            den Dienst ausführen\n"
+"  carddav-for-proton status                           den laufenden Dienst fragen, was er bereitstellt\n"
+"  carddav-for-proton info                             die Einstellungen für Thunderbird anzeigen\n"
+"  carddav-for-proton write <adressbuch> on|off        Thunderbird Kontakte ändern lassen, oder nicht\n"
+"  carddav-for-proton trash list <adressbuch>          die Kopien gelöschter Kontakte anzeigen\n"
+"  carddav-for-proton trash remove <adressbuch> <n>... die Kopien mit Nummer n entfernen\n"
+"  carddav-for-proton trash empty <adressbuch> [tage]  alle Kopien entfernen, oder die älter als tage\n"
+"  carddav-for-proton trash keep <tage>                Kopien nach tage entfernen (0: nie)\n"
+"  carddav-for-proton password change                  das von Thunderbird verwendete Passwort ersetzen\n"
+"  carddav-for-proton logout <adressbuch>              abmelden und das Adressbuch vergessen\n"
+"  carddav-for-proton version                          die Version dieses Programms anzeigen\n"
+
+msgid "waiting for the keyring to be unlocked: %v"
+msgstr "warten auf das Entsperren des Schlüsselbunds: %v"
+
+msgid "waiting for the service"
+msgstr "warten auf den Dienst"
+
+msgid "warning: Proton did not confirm the sign-out (%v); the session will expire on its own."
+msgstr "Warnung: Proton hat die Abmeldung nicht bestätigt (%v); die Sitzung läuft von selbst ab."
+
+msgid "warning: the index cache of this book was not removed: %v"
+msgstr "Warnung: der Index-Cache dieses Adressbuchs wurde nicht entfernt: %v"
+
+msgid "writable"
+msgstr "beschreibbar"
+
+msgid "— service restarted —"
+msgstr "— Dienst neu gestartet —"
