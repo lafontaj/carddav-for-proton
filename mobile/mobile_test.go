@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"net"
+	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -13,7 +14,20 @@ import (
 
 	"github.com/lafontaj/carddav-for-proton/core"
 	"github.com/lafontaj/carddav-for-proton/engine"
+	"github.com/lafontaj/carddav-for-proton/version"
 )
+
+// The version carries no fingerprint, which on Android would be that of
+// the launcher shared by every application.
+func TestVersionHasNoFingerprint(t *testing.T) {
+	v := Version()
+	if !strings.HasPrefix(v, version.Number) {
+		t.Fatalf("Version() = %q, want it to start with %q", v, version.Number)
+	}
+	if strings.Contains(v, "·") {
+		t.Fatalf("Version() = %q, want no fingerprint", v)
+	}
+}
 
 func TestKinds(t *testing.T) {
 	dns := &net.DNSError{Err: "no such host", Name: "example", IsNotFound: true}

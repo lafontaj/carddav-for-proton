@@ -27,9 +27,13 @@ import (
 	"github.com/lafontaj/carddav-for-proton/version"
 )
 
-// Version returns the version of the Go part of the application.
+// Version returns the version of the Go part of the application. It
+// carries no fingerprint: on Android the running executable is the
+// launcher shared by every application, not this one, so its fingerprint
+// would describe the phone rather than the build. The version code of
+// the application tells two builds apart instead.
 func Version() string {
-	return version.String()
+	return version.Describe(version.ReadBuild(), "")
 }
 
 // SetLanguage chooses the language of the texts the Go part returns;
