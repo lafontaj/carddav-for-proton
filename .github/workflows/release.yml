@@ -97,7 +97,7 @@ jobs:
         with:
           go-version: ${{ env.GO_VERSION }}
 
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: "21"
@@ -114,9 +114,11 @@ jobs:
 
       - name: Android SDK, NDK and gomobile
         run: |
-          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null
+          # yes is cut off once the licences are accepted: not a failure.
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+          # Since API 37 the platforms carry a minor version in their name.
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" \
-            "platforms;android-37" "build-tools;37.0.0" "ndk;$NDK_VERSION"
+            "platforms;android-37.0" "build-tools;37.0.0" "ndk;$NDK_VERSION"
           cd mobile
           GOBIN="$GITHUB_WORKSPACE/.outils/bin" go install golang.org/x/mobile/cmd/gomobile golang.org/x/mobile/cmd/gobind
 
