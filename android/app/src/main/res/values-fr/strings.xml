@@ -72,5 +72,8 @@
     <string name="notify_conflict_one">%1$s a été modifié ici et chez Proton : la version de Proton est gardée, celle du téléphone est dans la corbeille.</string>
     <string name="notify_failure">Synchronisation impossible : %1$s</string>
     <string name="notify_unreachable">Proton est injoignable depuis plus de 2 heures. Android continue de réessayer.</string>
+    <string name="add_account">Ajouter un compte Proton</string>
+    <string name="settings_title">Réglages</string>
+    <string name="intro_linked">Les contacts des comptes reliés sont dans l’application Contacts ; les modifications faites sur le téléphone sont envoyées à Proton.</string>
     <string name="version">Version : %1$s (code %2$d, construite le %3$s) · cœur %4$s</string>
 </resources>

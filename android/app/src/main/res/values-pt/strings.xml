@@ -1,0 +1,80 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Automatic translation (European Portuguese), to be reviewed (à relire). -->
+<resources>
+    <string name="app_name">Ponte de contactos para Proton</string>
+    <string name="intro">Liga os contactos de contas Proton a este telemóvel: aparecem na aplicação Contactos, e uma alteração feita no telemóvel é enviada para o Proton. É guardada no lixo uma cópia de cada contacto eliminado.</string>
+    <string name="sign_in">Iniciar sessão no Proton</string>
+    <string name="book_name">Proton</string>
+    <string name="waiting">Inicie sessão na página do Proton no navegador e depois volte aqui.</string>
+    <string name="signed_in">Sessão iniciada em %1$s. A sincronização está a começar.</string>
+    <string name="failed">Falha ao iniciar sessão: %1$s</string>
+    <string name="permission_needed">A aplicação precisa de acesso aos contactos para colocar os contactos Proton no telemóvel.</string>
+    <string name="accounts_title">Contas ligadas</string>
+    <string name="no_accounts">Ainda nenhuma conta: inicie sessão no Proton.</string>
+    <string name="sync_now">Sincronizar agora</string>
+    <string name="remove">Remover</string>
+    <string name="remove_confirm">Remover %1$s? Os seus contactos são removidos deste telemóvel. Nada é eliminado no Proton.</string>
+    <string name="status_never">Ainda não sincronizado.</string>
+    <string name="status_running">A sincronizar…</string>
+    <string name="status_ok">Sincronizado a %1$s: %2$s. Recebidos: %3$d adicionados, %4$d alterados, %5$d removidos. Enviados para o Proton: %6$d.</string>
+    <string name="status_unchanged">Sincronizado a %1$s: %2$s, sem alterações.</string>
+    <string name="status_failed">Falha a %1$s: %2$s</string>
+    <string name="fail_network">Não é possível contactar o Proton; o Android tentará novamente mais tarde.</string>
+    <string name="fail_session">A sessão já não é válida: volte a ligar esta conta.</string>
+    <string name="fail_other">%1$s</string>
+    <string name="interval_title">Sincronização automática</string>
+    <string name="every_minutes">A cada %1$d minutos</string>
+    <plurals name="every_hours">
+        <item quantity="one">A cada hora</item>
+        <item quantity="other">A cada %1$d horas</item>
+    </plurals>
+    <plurals name="contacts">
+        <item quantity="one">%1$d contacto</item>
+        <item quantity="other">%1$d contactos</item>
+    </plurals>
+    <string name="trash">Lixo</string>
+    <string name="trash_title">Lixo de %1$s</string>
+    <string name="trash_intro">Uma cópia de cada contacto eliminado a partir deste telemóvel, e de cada versão do telemóvel posta de lado por uma alteração feita no Proton. As cópias são guardadas %1$s.</string>
+    <string name="trash_none">O lixo está vazio.</string>
+    <string name="trash_deleted_at">Posto no lixo a %1$s</string>
+    <string name="trash_restore">Restaurar</string>
+    <string name="trash_remove">Eliminar definitivamente</string>
+    <string name="trash_remove_confirm">Eliminar definitivamente a cópia de %1$s?</string>
+    <string name="trash_empty">Esvaziar o lixo</string>
+    <plurals name="trash_empty_confirm">
+        <item quantity="one">Eliminar definitivamente %1$d cópia?</item>
+        <item quantity="other">Eliminar definitivamente %1$d cópias?</item>
+    </plurals>
+    <string name="trash_restoring">A restaurar…</string>
+    <string name="trash_restored">Restaurado no Proton; volta ao telemóvel com a sincronização que está a começar.</string>
+    <string name="failed_action">Falha: %1$s</string>
+    <string name="trash_forever">indefinidamente</string>
+    <plurals name="days">
+        <item quantity="one">%1$d dia</item>
+        <item quantity="other">%1$d dias</item>
+    </plurals>
+    <string name="trash_days_title">Guardar as cópias do lixo</string>
+    <string name="delete_limit_title">Eliminações enviadas sem perguntar</string>
+    <string name="delete_limit_value">Até %1$d por sincronização</string>
+    <plurals name="held_deletes">
+        <item quantity="one">%1$d contacto eliminado no telemóvel está em espera: nada foi eliminado no Proton.</item>
+        <item quantity="other">%1$d contactos eliminados no telemóvel estão em espera: nada foi eliminado no Proton.</item>
+    </plurals>
+    <string name="held_confirm">Confirmar</string>
+    <string name="held_restore">Repor os contactos</string>
+    <plurals name="conflicts">
+        <item quantity="one">%1$d contacto alterado aqui e no Proton: foi mantida a versão do Proton, a do telemóvel está no lixo.</item>
+        <item quantity="other">%1$d contactos alterados aqui e no Proton: foi mantida a versão do Proton, a do telemóvel está no lixo.</item>
+    </plurals>
+    <string name="channel_held">Eliminações à espera de resposta</string>
+    <string name="channel_conflict">Contactos alterados dos dois lados</string>
+    <string name="channel_session">Sessão a renovar</string>
+    <string name="channel_failure">Falhas de sincronização</string>
+    <string name="notify_conflict_one">%1$s foi alterado aqui e no Proton: foi mantida a versão do Proton, a do telemóvel está no lixo.</string>
+    <string name="notify_failure">Sincronização impossível: %1$s</string>
+    <string name="notify_unreachable">Não é possível contactar o Proton há mais de 2 horas. O Android continua a tentar.</string>
+    <string name="add_account">Adicionar uma conta Proton</string>
+    <string name="settings_title">Definições</string>
+    <string name="intro_linked">Os contactos das contas ligadas estão na aplicação Contactos; as alterações feitas no telemóvel são enviadas para o Proton.</string>
+    <string name="version">Versão: %1$s (código %2$d, compilada a %3$s) · núcleo %4$s</string>
+</resources>

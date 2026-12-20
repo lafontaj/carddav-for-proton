@@ -17,6 +17,9 @@ repo=$(cd "$(dirname "$0")/.." && pwd)
 export ANDROID_HOME ANDROID_NDK_HOME JAVA_HOME
 PATH="$repo/.outils/bin:$PATH"
 
+# The translations must match the English texts before anything is built.
+python3 "$repo/scripts/check-android-strings.py"
+
 mkdir -p "$repo/android/app/libs" "$repo/dist"
 (cd "$repo/mobile" && gomobile bind -target=android/arm64 -androidapi 26 \
     -javapkg=io.github.lafontaj -o "$repo/android/app/libs/carddav.aar" .)

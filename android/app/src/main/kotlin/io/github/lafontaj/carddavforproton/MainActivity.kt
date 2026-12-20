@@ -10,7 +10,10 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.text.SpannableString
+import android.text.Spanned
 import android.text.format.DateUtils
+import android.text.style.ForegroundColorSpan
 import android.view.View
 import android.widget.AdapterView
 import android.widget.ArrayAdapter
@@ -32,6 +35,7 @@ class MainActivity : Activity() {
     private lateinit var status: TextView
     private lateinit var signIn: Button
     private lateinit var accountsBox: LinearLayout
+    private lateinit var intro: TextView
     private var pad = 0
 
     // Set by the thread that waits, read by onResume on the screen's thread.
@@ -51,9 +55,9 @@ class MainActivity : Activity() {
             orientation = LinearLayout.VERTICAL
             setPadding(pad, pad, pad, pad)
         }
-        layout.addView(TextView(this).apply { text = getString(R.string.intro) })
+        intro = TextView(this)
+        layout.addView(intro)
         signIn = Button(this).apply {
-            text = getString(R.string.sign_in)
             setOnClickListener { askPermissionThenSignIn() }
         }
         layout.addView(signIn)
@@ -64,6 +68,7 @@ class MainActivity : Activity() {
         accountsBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         layout.addView(accountsBox)
 
+        layout.addView(heading(R.string.settings_title, 20f))
         layout.addView(heading(R.string.interval_title))
         layout.addView(intervalChoice())
 
@@ -107,9 +112,9 @@ class MainActivity : Activity() {
         askNotificationsOnce()
     }
 
-    private fun heading(res: Int) = TextView(this).apply {
+    private fun heading(res: Int, size: Float = 18f) = TextView(this).apply {
         text = getString(res)
-        textSize = 18f
+        textSize = size
         setPadding(0, pad, 0, pad / 2)
     }
 
@@ -155,17 +160,20 @@ class MainActivity : Activity() {
     private fun showAccounts() {
         accountsBox.removeAllViews()
         val accounts = Accounts.all(this)
+        // Once an account is linked, a shorter text and a button that says what it does.
+        intro.text = getString(if (accounts.isEmpty()) R.string.intro else R.string.intro_linked)
+        signIn.text = getString(if (accounts.isEmpty()) R.string.sign_in else R.string.add_account)
         if (accounts.isEmpty()) {
             accountsBox.addView(TextView(this).apply { text = getString(R.string.no_accounts) })
             return
         }
         for (account in accounts) {
+            val st = SyncStatus(this@MainActivity, account.name)
             accountsBox.addView(TextView(this).apply {
-                text = account.name
+                text = withDot(account.name, st)
                 textSize = 16f
                 setPadding(0, pad / 2, 0, 0)
             })
-            val st = SyncStatus(this@MainActivity, account.name)
             accountsBox.addView(TextView(this).apply { text = describe(st) })
             if (st.held > 0 && !st.running) {
                 accountsBox.addView(TextView(this).apply {
@@ -208,6 +216,22 @@ class MainActivity : Activity() {
                 text = getString(R.string.remove)
                 setOnClickListener { confirmRemove(account) }
             })
+        }
+    }
+
+    /**
+     * The account's name after a dot: green when the last synchronisation
+     * went through, red when it failed, grey before the first one. The
+     * colour only repeats the status written below it.
+     */
+    private fun withDot(name: String, s: SyncStatus): CharSequence {
+        val colour = when {
+            s.time == 0L -> 0xFF9E9E9E.toInt()
+            s.failure.isEmpty() -> 0xFF43A047.toInt()
+            else -> 0xFFE53935.toInt()
+        }
+        return SpannableString("● $name").apply {
+            setSpan(ForegroundColorSpan(colour), 0, 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
         }
     }
 

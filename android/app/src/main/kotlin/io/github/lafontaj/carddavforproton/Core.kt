@@ -11,12 +11,16 @@ import io.github.lafontaj.mobile.Mobile
 object Core {
     @Volatile private var bridge: Bridge? = null
 
-    fun bridge(context: Context): Bridge =
-        bridge ?: synchronized(this) {
+    fun bridge(context: Context): Bridge {
+        // The Go part looks for the language where Linux keeps it, which
+        // Android does not set: give it the one Android chose for the
+        // application, which can change while it runs.
+        Mobile.setLanguage(context.resources.configuration.locales.get(0).language)
+        return bridge ?: synchronized(this) {
             bridge ?: run {
                 val app = context.applicationContext
-                Mobile.setLanguage("auto")
                 Bridge(app.filesDir.absolutePath, KeystoreSecrets(app)).also { bridge = it }
             }
         }
+    }
 }

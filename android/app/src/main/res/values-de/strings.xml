@@ -1,0 +1,80 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Automatic translation, to be reviewed (à relire). -->
+<resources>
+    <string name="app_name">Kontaktbrücke für Proton</string>
+    <string name="intro">Verbindet die Kontakte von Proton-Konten mit diesem Telefon: Sie erscheinen in der Kontakte-App, und eine Änderung auf dem Telefon wird an Proton gesendet. Von jedem gelöschten Kontakt wird eine Kopie im Papierkorb aufbewahrt.</string>
+    <string name="sign_in">Bei Proton anmelden</string>
+    <string name="book_name">Proton</string>
+    <string name="waiting">Melden Sie sich im Browser auf der Seite von Proton an und kehren Sie dann hierher zurück.</string>
+    <string name="signed_in">Angemeldet bei %1$s. Die Synchronisierung beginnt.</string>
+    <string name="failed">Anmeldung fehlgeschlagen: %1$s</string>
+    <string name="permission_needed">Die App braucht Zugriff auf die Kontakte, um die Proton-Kontakte auf dem Telefon abzulegen.</string>
+    <string name="accounts_title">Verbundene Konten</string>
+    <string name="no_accounts">Noch kein Konto: Melden Sie sich bei Proton an.</string>
+    <string name="sync_now">Jetzt synchronisieren</string>
+    <string name="remove">Entfernen</string>
+    <string name="remove_confirm">%1$s entfernen? Seine Kontakte werden von diesem Telefon entfernt. Bei Proton wird nichts gelöscht.</string>
+    <string name="status_never">Noch nicht synchronisiert.</string>
+    <string name="status_running">Synchronisierung läuft…</string>
+    <string name="status_ok">Synchronisiert am %1$s: %2$s. Empfangen: %3$d hinzugefügt, %4$d geändert, %5$d entfernt. An Proton gesendet: %6$d.</string>
+    <string name="status_unchanged">Synchronisiert am %1$s: %2$s, keine Änderung.</string>
+    <string name="status_failed">Fehlgeschlagen am %1$s: %2$s</string>
+    <string name="fail_network">Proton ist nicht erreichbar; Android versucht es später erneut.</string>
+    <string name="fail_session">Die Sitzung ist nicht mehr gültig: Melden Sie dieses Konto erneut an.</string>
+    <string name="fail_other">%1$s</string>
+    <string name="interval_title">Automatische Synchronisierung</string>
+    <string name="every_minutes">Alle %1$d Minuten</string>
+    <plurals name="every_hours">
+        <item quantity="one">Jede Stunde</item>
+        <item quantity="other">Alle %1$d Stunden</item>
+    </plurals>
+    <plurals name="contacts">
+        <item quantity="one">%1$d Kontakt</item>
+        <item quantity="other">%1$d Kontakte</item>
+    </plurals>
+    <string name="trash">Papierkorb</string>
+    <string name="trash_title">Papierkorb von %1$s</string>
+    <string name="trash_intro">Eine Kopie jedes auf diesem Telefon gelöschten Kontakts und jeder Telefonversion, die einer Änderung bei Proton unterlag. Die Kopien werden %1$s aufbewahrt.</string>
+    <string name="trash_none">Der Papierkorb ist leer.</string>
+    <string name="trash_deleted_at">In den Papierkorb gelegt am %1$s</string>
+    <string name="trash_restore">Wiederherstellen</string>
+    <string name="trash_remove">Endgültig löschen</string>
+    <string name="trash_remove_confirm">Die Kopie von %1$s endgültig löschen?</string>
+    <string name="trash_empty">Papierkorb leeren</string>
+    <plurals name="trash_empty_confirm">
+        <item quantity="one">%1$d Kopie endgültig löschen?</item>
+        <item quantity="other">%1$d Kopien endgültig löschen?</item>
+    </plurals>
+    <string name="trash_restoring">Wird wiederhergestellt…</string>
+    <string name="trash_restored">Bei Proton wiederhergestellt; der Kontakt kommt mit der beginnenden Synchronisierung auf das Telefon zurück.</string>
+    <string name="failed_action">Fehlgeschlagen: %1$s</string>
+    <string name="trash_forever">unbegrenzt</string>
+    <plurals name="days">
+        <item quantity="one">%1$d Tag</item>
+        <item quantity="other">%1$d Tage</item>
+    </plurals>
+    <string name="trash_days_title">Kopien im Papierkorb aufbewahren</string>
+    <string name="delete_limit_title">Löschungen ohne Rückfrage senden</string>
+    <string name="delete_limit_value">Bis zu %1$d pro Synchronisierung</string>
+    <plurals name="held_deletes">
+        <item quantity="one">%1$d auf dem Telefon gelöschter Kontakt wartet: Bei Proton wurde nichts gelöscht.</item>
+        <item quantity="other">%1$d auf dem Telefon gelöschte Kontakte warten: Bei Proton wurde nichts gelöscht.</item>
+    </plurals>
+    <string name="held_confirm">Bestätigen</string>
+    <string name="held_restore">Kontakte zurückholen</string>
+    <plurals name="conflicts">
+        <item quantity="one">%1$d Kontakt wurde hier und bei Proton geändert: Die Version von Proton wurde behalten, die des Telefons liegt im Papierkorb.</item>
+        <item quantity="other">%1$d Kontakte wurden hier und bei Proton geändert: Die Version von Proton wurde behalten, die des Telefons liegt im Papierkorb.</item>
+    </plurals>
+    <string name="channel_held">Löschungen, die auf eine Antwort warten</string>
+    <string name="channel_conflict">Auf beiden Seiten geänderte Kontakte</string>
+    <string name="channel_session">Zu erneuernde Sitzung</string>
+    <string name="channel_failure">Fehlgeschlagene Synchronisierungen</string>
+    <string name="notify_conflict_one">%1$s wurde hier und bei Proton geändert: Die Version von Proton wurde behalten, die des Telefons liegt im Papierkorb.</string>
+    <string name="notify_failure">Synchronisierung fehlgeschlagen: %1$s</string>
+    <string name="notify_unreachable">Proton ist seit mehr als 2 Stunden nicht erreichbar. Android versucht es weiter.</string>
+    <string name="add_account">Proton-Konto hinzufügen</string>
+    <string name="settings_title">Einstellungen</string>
+    <string name="intro_linked">Die Kontakte der verbundenen Konten sind in der Kontakte-App; Änderungen auf dem Telefon werden an Proton gesendet.</string>
+    <string name="version">Version: %1$s (Code %2$d, erstellt am %3$s) · Kern %4$s</string>
+</resources>
