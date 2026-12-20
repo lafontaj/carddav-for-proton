@@ -19,9 +19,15 @@ package main
 
 import (
 	"bufio"
+	"bytes"
 	"context"
+	"encoding/base64"
 	"errors"
 	"fmt"
+	"image"
+	_ "image/gif"
+	_ "image/jpeg"
+	_ "image/png"
 	"os"
 	"os/exec"
 	"sort"
@@ -221,6 +227,9 @@ func report(ctx context.Context, c *proton.Client, keys *core.Keys, entries []co
 		cardsOfType  = map[proton.CardType]int{}
 		uidCount     = map[string]int{}
 		withoutUID   int
+
+		// Photo survey: the form of each photo, never its content.
+		photos []string
 	)
 
 	for i, e := range entries {
@@ -267,7 +276,7 @@ func report(ctx context.Context, c *proton.Client, keys *core.Keys, entries []co
 			}
 
 			if readable {
-				surveyFields(card.Type, data, fieldsByType, cardsOfType, &uid)
+				surveyFields(card.Type, data, fieldsByType, cardsOfType, &uid, &photos)
 			}
 
 			if card.Type&proton.CardTypeSigned != 0 {
@@ -317,6 +326,7 @@ func report(ctx context.Context, c *proton.Client, keys *core.Keys, entries []co
 	fmt.Printf("Signed cards verified with the user key alone: %d / %d\n", userVerifies, signed)
 
 	printSurvey(fieldsByType, cardsOfType)
+	printPhotos(photos)
 
 	duplicates := 0
 	for _, n := range uidCount {
@@ -333,7 +343,7 @@ func report(ctx context.Context, c *proton.Client, keys *core.Keys, entries []co
 // such as "item1.EMAIL" is counted as "EMAIL (grouped)". Values are never
 // kept. The first UID met is returned through uid, for the uniqueness
 // count only; it is not printed.
-func surveyFields(t proton.CardType, data string, byType map[proton.CardType]map[string]int, cards map[proton.CardType]int, uid *string) {
+func surveyFields(t proton.CardType, data string, byType map[proton.CardType]map[string]int, cards map[proton.CardType]int, uid *string, photos *[]string) {
 	card, err := vcard.NewDecoder(strings.NewReader(data)).Decode()
 	if err != nil {
 		return
@@ -359,6 +369,73 @@ func surveyFields(t proton.CardType, data string, byType map[proton.CardType]map
 
 	if *uid == "" {
 		*uid = card.Value(vcard.FieldUID)
+	}
+
+	for _, f := range card[vcard.FieldPhoto] {
+		*photos = append(*photos, describePhoto(t, f))
+	}
+}
+
+// describePhoto words the form of a photo: the card that holds it, its
+// parameters, whether the value is an image in the card or an address,
+// its size, and for an image its format and dimensions, read from its
+// header. Neither the image nor an address is printed.
+func describePhoto(t proton.CardType, f *vcard.Field) string {
+	var params []string
+	for _, name := range []string{"ENCODING", "TYPE", "VALUE", "MEDIATYPE"} {
+		if v := f.Params.Get(name); v != "" {
+			params = append(params, name+"="+v)
+		}
+	}
+	if len(params) == 0 {
+		params = append(params, "no parameters")
+	}
+
+	value := f.Value
+	var form, payload string
+	switch {
+	case strings.HasPrefix(value, "data:"):
+		head, rest, _ := strings.Cut(value, ",")
+		form = "data URI (" + strings.TrimPrefix(head, "data:") + ")"
+		payload = rest
+	case strings.HasPrefix(value, "http://"), strings.HasPrefix(value, "https://"):
+		scheme, _, _ := strings.Cut(value, ":")
+		return fmt.Sprintf("card type %d, %s, address (%s), %d characters",
+			t, strings.Join(params, " "), scheme, len(value))
+	default:
+		form = "raw base64"
+		payload = value
+	}
+
+	clean := strings.Map(func(r rune) rune {
+		if r == ' ' || r == '\t' || r == '\r' || r == '\n' {
+			return -1
+		}
+		return r
+	}, payload)
+	raw, err := base64.StdEncoding.DecodeString(clean)
+	if err != nil {
+		raw, err = base64.RawStdEncoding.DecodeString(clean)
+	}
+	if err != nil {
+		return fmt.Sprintf("card type %d, %s, %s, %d characters, not base64",
+			t, strings.Join(params, " "), form, len(value))
+	}
+	cfg, format, err := image.DecodeConfig(bytes.NewReader(raw))
+	if err != nil {
+		return fmt.Sprintf("card type %d, %s, %s, %d bytes, image not recognised",
+			t, strings.Join(params, " "), form, len(raw))
+	}
+	return fmt.Sprintf("card type %d, %s, %s, %d bytes, %s %dx%d",
+		t, strings.Join(params, " "), form, len(raw), format, cfg.Width, cfg.Height)
+}
+
+func printPhotos(photos []string) {
+	fmt.Println()
+	fmt.Printf("=== Photos (%d; form only, no content) ===\n", len(photos))
+	sort.Strings(photos)
+	for _, p := range photos {
+		fmt.Println("  " + p)
 	}
 }
 
