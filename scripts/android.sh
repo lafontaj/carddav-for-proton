@@ -2,6 +2,11 @@
 # Builds the Android application: the Go part with gomobile, then the APK
 # with Gradle. The APK lands in dist/.
 #
+#   scripts/android.sh           a test APK, signed with the debug key
+#   scripts/android.sh release   the APK to publish, signed with the release
+#                                key named by CARDDAV_KEYSTORE, whose
+#                                password is in CARDDAV_KEYSTORE_PASSWORD
+#
 # Needs: Go, gomobile (go install golang.org/x/mobile/cmd/gomobile@latest),
 # the Android SDK with its NDK, Gradle and a JDK 17 or later. The defaults below are where
 # they are installed on the author's computer; set the variables to
@@ -23,6 +28,17 @@ python3 "$repo/scripts/check-android-strings.py"
 mkdir -p "$repo/android/app/libs" "$repo/dist"
 (cd "$repo/mobile" && gomobile bind -target=android/arm64 -androidapi 26 \
     -javapkg=io.github.lafontaj -o "$repo/android/app/libs/carddav.aar" .)
-"$GRADLE" -p "$repo/android" --console=plain assembleDebug
-cp "$repo/android/app/build/outputs/apk/debug/app-debug.apk" "$repo/dist/carddav-for-proton-android-debug.apk"
-ls -l "$repo/dist/carddav-for-proton-android-debug.apk"
+if [ "$1" = release ]; then
+    if [ -z "$CARDDAV_KEYSTORE" ] || [ -z "$CARDDAV_KEYSTORE_PASSWORD" ]; then
+        echo "release: set CARDDAV_KEYSTORE and CARDDAV_KEYSTORE_PASSWORD" >&2
+        exit 1
+    fi
+    "$GRADLE" -p "$repo/android" --console=plain assembleRelease
+    out="$repo/dist/carddav-for-proton-android.apk"
+    cp "$repo/android/app/build/outputs/apk/release/app-release.apk" "$out"
+else
+    "$GRADLE" -p "$repo/android" --console=plain assembleDebug
+    out="$repo/dist/carddav-for-proton-android-debug.apk"
+    cp "$repo/android/app/build/outputs/apk/debug/app-debug.apk" "$out"
+fi
+ls -l "$out"

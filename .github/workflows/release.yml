@@ -1,31 +1,43 @@
 name: Release
 
-# Builds the program and publishes it on the release of the tag, with its
-# SHA-256 and the licence. A version with a suffix, such as 0.2.0-rc1, is
-# published as a pre-release; any other becomes the latest release, which
-# the README downloads through releases/latest. Started by pushing a tag v<version>; the version
-# must be the one written in version/version.go, and every test must pass:
-# otherwise nothing is published.
+# Builds the Linux program and the Android application, and publishes both
+# on the release of the tag, each with its SHA-256, and the licence.
+# Started by pushing a tag v<version>; the version must be the one written
+# in version/version.go, and every test must pass: otherwise nothing is
+# published. A version with a suffix, such as 0.2.0-rc1, is published as a
+# pre-release; any other becomes the latest release, which the README
+# downloads through releases/latest.
 #
-# The build runs on Ubuntu 22.04 so that the program also runs on the
+# Started by hand (Actions > Release > Run workflow), it builds both and
+# keeps them as the run's artifacts, without publishing anything: a way to
+# try a signed application before a release.
+#
+# The Linux build runs on Ubuntu 22.04 so that the program also runs on the
 # distributions of that generation (Linux Mint 21, Ubuntu 22.04) and on
-# every later one.
+# every later one. The application is signed with the release key, which
+# lives only in the repository's secrets ANDROID_KEYSTORE_BASE64 and
+# ANDROID_KEYSTORE_PASSWORD.
 
 on:
   push:
     tags: ["v*"]
+  workflow_dispatch:
 
 permissions:
   contents: write
 
 env:
   GO_VERSION: "1.27.5"
-  ASSET: carddav-for-proton-linux-x64
+  LINUX_ASSET: carddav-for-proton-linux-x64
+  ANDROID_ASSET: carddav-for-proton-android.apk
+  NDK_VERSION: "30.0.16248370"
+  GRADLE_VERSION: "9.9.3"
 
 jobs:
-  build:
+  version:
     runs-on: ubuntu-22.04
-    timeout-minutes: 30
+    outputs:
+      version: ${{ steps.version.outputs.version }}
     steps:
       - uses: actions/checkout@v4
 
@@ -34,11 +46,18 @@ jobs:
         run: |
           version="$(sed -n 's/^const Number = "\(.*\)"$/\1/p' version/version.go)"
           test -n "$version" || { echo "::error::no version found in version/version.go"; exit 1; }
-          test "$GITHUB_REF_NAME" = "v$version" || {
+          if [ "$GITHUB_REF_TYPE" = tag ] && [ "$GITHUB_REF_NAME" != "v$version" ]; then
             echo "::error::tag $GITHUB_REF_NAME, but the code is version $version"
             exit 1
-          }
+          fi
           echo "version=$version" >> "$GITHUB_OUTPUT"
+
+  linux:
+    needs: version
+    runs-on: ubuntu-22.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
 
       - name: Libraries of the graphical toolkit
         run: |
@@ -58,18 +77,102 @@ jobs:
       - name: Build
         run: |
           mkdir dist
-          go build -trimpath -o "dist/$ASSET" ./cmd/carddav-for-proton
-          "dist/$ASSET" version
+          go build -trimpath -o "dist/$LINUX_ASSET" ./cmd/carddav-for-proton
+          "dist/$LINUX_ASSET" version
+          (cd dist && sha256sum "$LINUX_ASSET" > "$LINUX_ASSET.sha256")
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux
+          path: dist/
+
+  android:
+    needs: version
+    runs-on: ubuntu-22.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version: ${{ env.GO_VERSION }}
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: ${{ env.GRADLE_VERSION }}
+
+      - name: Tests of the phone's part
+        run: |
+          cd mobile
+          go vet .
+          go test .
+
+      - name: Android SDK, NDK and gomobile
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" \
+            "platforms;android-37" "build-tools;37.0.0" "ndk;$NDK_VERSION"
+          cd mobile
+          GOBIN="$GITHUB_WORKSPACE/.outils/bin" go install golang.org/x/mobile/cmd/gomobile golang.org/x/mobile/cmd/gobind
+
+      - name: Build and sign
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          CARDDAV_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          test -n "$KEYSTORE_BASE64" || { echo "::error::the secret ANDROID_KEYSTORE_BASE64 is missing"; exit 1; }
+          export CARDDAV_KEYSTORE="$RUNNER_TEMP/release.jks"
+          echo "$KEYSTORE_BASE64" | base64 -d > "$CARDDAV_KEYSTORE"
+          export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/$NDK_VERSION"
+          export GRADLE="$(command -v gradle)"
+          scripts/android.sh release
+          rm -f "$CARDDAV_KEYSTORE"
+
+      - name: Check the signature
+        run: |
+          "$ANDROID_HOME/build-tools/37.0.0/apksigner" verify --print-certs "dist/$ANDROID_ASSET" | tee signature.txt
+          grep -q "CN=CapitaineFlamQuebec" signature.txt
+          (cd dist && sha256sum "$ANDROID_ASSET" > "$ANDROID_ASSET.sha256")
+          rm -f dist/carddav-for-proton-android-debug.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android
+          path: |
+            dist/${{ env.ANDROID_ASSET }}
+            dist/${{ env.ANDROID_ASSET }}.sha256
+
+  publish:
+    if: github.ref_type == 'tag'
+    needs: [version, linux, android]
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
 
       - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          (cd dist && sha256sum "$ASSET" > "$ASSET.sha256")
           cp LICENSE dist/LICENSE
-          version="${{ steps.version.outputs.version }}"
+          version="${{ needs.version.outputs.version }}"
           pre=""
           case "$version" in *-*) pre="--prerelease" ;; esac
           gh release create "$GITHUB_REF_NAME" dist/* $pre \
             --title "carddav-for-proton $version" \
-            --notes "carddav-for-proton $version for Linux (x86-64), built by this workflow from the sources of this tag. Download it, check it with \`sha256sum -c $ASSET.sha256\`, make it executable and run it, then click *Install this version* in its Settings tab; see the README. This is a third-party program, not made or supported by Proton."
+            --notes "carddav-for-proton $version, built by this workflow from the sources of this tag.
+
+          **Linux (x86-64):** download \`$LINUX_ASSET\`, check it with \`sha256sum -c $LINUX_ASSET.sha256\`, make it executable and run it, then click *Install this version* in its Settings tab.
+
+          **Android 8 or later (arm64):** download \`$ANDROID_ASSET\` on the phone and open it. Its signing certificate has the SHA-256 fingerprint \`56:6C:F0:33:4C:87:29:91:DC:31:09:1A:77:73:B0:E5:CE:61:16:83:2D:1D:59:4C:E0:D8:19:22:A5:A8:70:7D\`.
+
+          See the README. This is a third-party program, not made or supported by Proton."
