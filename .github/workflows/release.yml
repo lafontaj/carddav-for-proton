@@ -65,14 +65,22 @@ jobs:
           sudo apt-get install -y gcc pkg-config libgl1-mesa-dev xorg-dev libxkbcommon-dev \
             libwayland-dev wayland-protocols
 
+      # Each job keeps its own cache of compiled code, named after the files
+      # it depends on. Shared, the cache was written by whichever job ended
+      # first, and the other found the wrong one every time after.
       - uses: actions/setup-go@v6
         with:
           go-version: ${{ env.GO_VERSION }}
+          cache-dependency-path: |
+            go.mod
+            go.sum
 
+      # -trimpath as for the build below, so that the build reuses what the
+      # tests compiled rather than compiling everything again.
       - name: Tests
         run: |
           go vet ./...
-          go test ./...
+          go test -trimpath ./...
 
       - name: Build
         run: |
@@ -96,6 +104,7 @@ jobs:
       - uses: actions/setup-go@v6
         with:
           go-version: ${{ env.GO_VERSION }}
+          cache-dependency-path: mobile/go.sum
 
       - uses: actions/setup-java@v5
         with:
