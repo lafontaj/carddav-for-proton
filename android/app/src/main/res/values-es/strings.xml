@@ -21,6 +21,7 @@
     <string name="status_failed">Error el %1$s: %2$s</string>
     <string name="fail_network">No se puede contactar con Proton; Android lo volverá a intentar más tarde.</string>
     <string name="fail_session">La sesión ya no es válida: vuelva a conectar esta cuenta.</string>
+    <string name="fail_phone">El servicio de contactos del teléfono rechazó los cambios; Android lo intentará de nuevo más tarde.</string>
     <string name="fail_other">%1$s</string>
     <string name="interval_title">Sincronización automática</string>
     <string name="every_minutes">Cada %1$d minutos</string>

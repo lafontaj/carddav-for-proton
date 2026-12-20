@@ -63,7 +63,9 @@ class SyncAdapter(context: Context) : AbstractThreadedSyncAdapter(context, true,
             syncResult.stats.numDeletes += counts.removed
             bridge.purgeTrash()
         } catch (e: Exception) {
-            val kind = b.lastFailure().ifEmpty { Mobile.FailOther }
+            // A failure of the phone's contacts service is not one of the
+            // Go part, whose last failure may date from an earlier call.
+            val kind = if (fromContactsService(e)) FAIL_PHONE else b.lastFailure().ifEmpty { Mobile.FailOther }
             fail(account, syncResult, status, kind, e)
         } finally {
             b.close()
@@ -74,12 +76,24 @@ class SyncAdapter(context: Context) : AbstractThreadedSyncAdapter(context, true,
     /** A network failure is retried by Android; a session failure waits for a new sign-in. */
     private fun fail(account: Account, syncResult: SyncResult, status: SyncStatus, kind: String, e: Exception) {
         when (kind) {
-            Mobile.FailNetwork -> syncResult.stats.numIoExceptions++
+            // The contacts service may only have been busy: tried again too.
+            Mobile.FailNetwork, FAIL_PHONE -> syncResult.stats.numIoExceptions++
             Mobile.FailSession -> syncResult.stats.numAuthExceptions++
             else -> syncResult.databaseError = true
         }
         status.failed(kind, e.message)
         Notifier.afterFailure(context, account, kind, e.message)
+    }
+
+    /** Whether e came from the phone's contacts service rather than from Proton. */
+    private fun fromContactsService(e: Exception): Boolean =
+        e is android.os.RemoteException ||
+            e is android.content.OperationApplicationException ||
+            e is android.database.SQLException
+
+    companion object {
+        /** The phone's contacts service refused a change, or could not take it. */
+        const val FAIL_PHONE = "phone"
     }
 
     override fun onSyncCanceled() {

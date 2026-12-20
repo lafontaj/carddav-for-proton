@@ -20,6 +20,7 @@
     <string name="status_failed">Failed %1$s: %2$s</string>
     <string name="fail_network">Proton cannot be reached; Android will try again later.</string>
     <string name="fail_session">The session is no longer valid: sign in to this account again.</string>
+    <string name="fail_phone">The phone\'s contacts service refused the changes; Android will try again later.</string>
     <string name="fail_other">%1$s</string>
     <string name="interval_title">Automatic synchronisation</string>
     <string name="every_minutes">Every %1$d minutes</string>

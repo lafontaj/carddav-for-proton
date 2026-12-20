@@ -20,6 +20,7 @@
     <string name="status_failed">Échec le %1$s : %2$s</string>
     <string name="fail_network">Proton est injoignable ; Android réessaiera plus tard.</string>
     <string name="fail_session">La session n’est plus valable : reconnectez ce compte.</string>
+    <string name="fail_phone">Le service des contacts du téléphone a refusé l’écriture ; Android réessaiera plus tard.</string>
     <string name="fail_other">%1$s</string>
     <string name="interval_title">Synchronisation automatique</string>
     <string name="every_minutes">Toutes les %1$d minutes</string>

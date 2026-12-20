@@ -129,6 +129,8 @@ object Notifier {
             }
             io.github.lafontaj.mobile.Mobile.FailSession ->
                 post(context, name, SESSION, context.getString(R.string.fail_session), open(context, name, mainScreen(context), SESSION))
+            SyncAdapter.FAIL_PHONE ->
+                post(context, name, FAILURE, context.getString(R.string.fail_phone), open(context, name, mainScreen(context), FAILURE))
             else ->
                 post(context, name, FAILURE, context.getString(R.string.notify_failure, message ?: ""), open(context, name, mainScreen(context), FAILURE))
         }

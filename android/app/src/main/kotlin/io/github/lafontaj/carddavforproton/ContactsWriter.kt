@@ -216,6 +216,15 @@ class ContactsWriter(private val account: Account, private val provider: Content
             // A contact the phone could not send is put back as Proton has it.
             if (row != null && row.etag == etag && !row.dirty && !row.deleted && row.format == FORMAT) continue
             val contact = JSONObject(book.get(id))
+            // A batch crosses to the contacts provider in one transaction,
+            // through a buffer of about 1 MB that every caller shares:
+            // flushed before this contact would make it heavy, so that a
+            // contact's rows are never split and a batch stays small.
+            val weight = contact.optString("photo").length * 3 / 4
+            if (ops.isNotEmpty() && (ops.size >= BATCH_OPS || pending + weight > BATCH_BYTES)) {
+                flush(ops)
+                pending = 0
+            }
             val photoTag = contact.optString("photoTag").ifEmpty { null }
             if (photoTag != null) withPhoto.add(id)
             if (row == null || row.deleted) {
@@ -251,12 +260,6 @@ class ContactsWriter(private val account: Account, private val provider: Content
                 )
                 pending += addData(ops, contact) { it.withValue(Data.RAW_CONTACT_ID, row.id) }
                 changed++
-            }
-            // A batch crosses to the contacts provider in one transaction,
-            // which has a size limit: photos make it heavy.
-            if (ops.size > 300 || pending > BATCH_BYTES) {
-                flush(ops)
-                pending = 0
             }
         }
         flush(ops)
@@ -589,7 +592,9 @@ class ContactsWriter(private val account: Account, private val provider: Content
         /** Proton's web client keeps photos with a short side of 180 pixels. */
         const val PHOTO_SIDE = 180
         const val PHOTO_QUALITY = 90
-        const val BATCH_BYTES = 400_000
+        /** Far below the binder buffer: a slower phone took 480 KB badly. */
+        const val BATCH_BYTES = 100_000
+        const val BATCH_OPS = 100
     }
 
     private inline fun JSONArray.forEachObject(action: (JSONObject) -> Unit) {

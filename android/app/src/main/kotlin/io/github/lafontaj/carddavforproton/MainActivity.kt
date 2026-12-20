@@ -254,6 +254,7 @@ class MainActivity : Activity() {
             }
             Mobile.FailNetwork -> getString(R.string.status_failed, time, getString(R.string.fail_network))
             Mobile.FailSession -> getString(R.string.status_failed, time, getString(R.string.fail_session))
+            SyncAdapter.FAIL_PHONE -> getString(R.string.status_failed, time, getString(R.string.fail_phone))
             else -> getString(R.string.status_failed, time, getString(R.string.fail_other, s.detail))
         }
     }

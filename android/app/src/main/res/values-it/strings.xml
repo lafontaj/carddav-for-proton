@@ -21,6 +21,7 @@
     <string name="status_failed">Non riuscito il %1$s: %2$s</string>
     <string name="fail_network">Proton non è raggiungibile; Android riproverà più tardi.</string>
     <string name="fail_session">La sessione non è più valida: ricollegate questo account.</string>
+    <string name="fail_phone">Il servizio contatti del telefono ha rifiutato le modifiche; Android riproverà più tardi.</string>
     <string name="fail_other">%1$s</string>
     <string name="interval_title">Sincronizzazione automatica</string>
     <string name="every_minutes">Ogni %1$d minuti</string>
