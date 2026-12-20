@@ -1,6 +1,6 @@
 🇬🇧 [English](README.md) | 🇫🇷 Français
 
-# Les contacts Proton dans Thunderbird (Linux)
+# Les contacts Proton dans Thunderbird et sur Android
 
 **carddav-for-proton** affiche les contacts d'un ou de plusieurs comptes Proton
 dans le carnet d'adresses de Thunderbird, et permet à Thunderbird de les
@@ -11,6 +11,10 @@ garde.
 
 Proton Mail Bridge amène déjà le courriel dans Thunderbird, mais pas les
 contacts. Ce programme comble ce manque.
+
+Une application Android, *Pont de contacts pour Proton*, amène les mêmes
+contacts dans l'application Contacts d'un téléphone, et y permet aussi de les
+modifier : voir [l'application Android](#lapplication-android).
 
 > **Pour démarrer le programme :** lancez `carddav-for-proton` sans argument.
 >
@@ -313,6 +317,96 @@ carddav-for-proton version
 - **Un mot de passe faux n'est pas redemandé.** Thunderbird cesse de
   synchroniser sans message ; voir *Changer le mot de passe* plus haut.
 
+## L'application Android
+
+*Pont de contacts pour Proton* amène les mêmes contacts Proton dans
+l'application Contacts d'un téléphone Android, sans serveur ni ordinateur :
+l'application parle directement à Proton, comme le programme Linux.
+
+![Écran de l'application](docs/images/android-main-fr.png)
+
+### Ce qu'elle fait
+
+- Chaque compte Proton relié devient un compte Android, nommé par son adresse,
+  dont les contacts paraissent dans l'application Contacts.
+- Android synchronise le compte à intervalle régulier (toutes les heures par
+  défaut, de 15 minutes à 12 heures) et quelques secondes après une
+  modification faite sur le téléphone. *Synchroniser maintenant* lance une
+  synchronisation tout de suite.
+- Un contact créé, modifié ou supprimé dans Contacts est envoyé à Proton. Seuls
+  les contacts dont la version a changé sont téléchargés de nouveau.
+- La pastille devant le compte est verte quand la dernière synchronisation a
+  réussi, rouge quand elle a échoué.
+- L'écran, les notifications et le nom de l'application suivent la langue du
+  téléphone, ou celle choisie pour l'application seule dans les réglages
+  d'Android (Android 13 et plus récent).
+
+### Installation sur le téléphone
+
+Il faut Android 8 ou plus récent, sur un téléphone ARM 64 bits (la quasi-totalité
+des téléphones actuels). Sur le téléphone, téléchargez
+`carddav-for-proton-android.apk` depuis la
+[dernière version publiée](https://github.com/lafontaj/carddav-for-proton/releases/latest)
+et ouvrez-le ; Android demande d'autoriser l'installation depuis le navigateur.
+
+L'application est signée par une clé dont le certificat a l'empreinte SHA-256 :
+
+```
+56:6C:F0:33:4C:87:29:91:DC:31:09:1A:77:73:B0:E5:CE:61:16:83:2D:1D:59:4C:E0:D8:19:22:A5:A8:70:7D
+```
+
+Chaque nouvelle version s'installe par-dessus la précédente, sans perdre les
+comptes ni les réglages.
+
+### Première connexion
+
+*Se connecter à Proton* demande d'abord l'accès aux contacts et l'autorisation
+d'afficher des notifications, puis ouvre la page de Proton dans le navigateur.
+Connectez-vous et revenez à l'application : le compte s'ajoute et sa première
+synchronisation commence. Un deuxième compte s'ajoute de la même façon avec
+*Ajouter un compte Proton*. Dans l'application Contacts de Google, le compte
+apparaît dans le choix des comptes affichés.
+
+### Modifications, suppressions et corbeille
+
+L'éditeur de Contacts propose les champs que l'application transmet à Proton :
+nom, surnom, téléphones, courriels, adresses, entreprise et titre, note,
+anniversaire, sites web. Tout ce que le téléphone n'affiche pas (photo,
+groupes, clés et réglages de chiffrement d'une adresse) reste chez Proton tel
+quel : seuls les champs modifiés sont réécrits.
+
+Avant qu'un contact soit supprimé chez Proton, l'application en garde une copie
+dans la **corbeille** du compte. Si un contact a été modifié à la fois sur le
+téléphone et chez Proton, la version de Proton est gardée et celle du téléphone
+va dans la corbeille. *Restaurer* recrée le contact chez Proton ; les copies
+sont gardées 90 jours par défaut, une durée réglable.
+
+![Corbeille](docs/images/android-trash-fr.png)
+
+Une synchronisation qui supprimerait chez Proton plus de 10 contacts d'un coup
+(un nombre réglable) ne supprime rien : elle attend que vous confirmiez les
+suppressions ou que vous rétablissiez les contacts.
+
+### Les notifications
+
+L'application ne notifie que ce qui demande d'agir ou de savoir : des
+suppressions en attente de réponse (avec *Confirmer* et *Rétablir les
+contacts* dans la notification), un contact modifié des deux côtés, une
+session à renouveler, un échec de synchronisation, et Proton injoignable
+depuis plus de deux heures. Chaque catégorie se coupe à part dans les réglages
+des notifications d'Android.
+
+![Notification de conflit](docs/images/android-notification-fr.png)
+
+### Ce qu'il faut savoir
+
+- Android attend une trentaine de secondes après une modification avant de
+  l'envoyer, pour envoyer d'un coup les modifications faites à la suite.
+- Une photo, un nom phonétique ou un groupe choisis sur le téléphone ne sont
+  pas envoyés à Proton.
+- Retirer le compte, dans l'application ou dans les réglages d'Android, efface
+  ses contacts du téléphone ; rien n'est supprimé chez Proton.
+
 ---
 
 # Partie 2 — Guide technique
@@ -450,6 +544,50 @@ dans un espace de noms à part où `/home/myuser` existe et où le port est libr
 puis photographie chaque onglet en anglais et en français dans `docs/images/`.
 Le vrai dossier personnel et le service en marche ne sont pas touchés. Il faut
 `xvfb-run`, ImageMagick, `unshare` et `ip`.
+
+## Le fonctionnement de l'application Android
+
+```
+mobile/      le cœur Go pour Android, lié par gomobile : comptes, synchronisation, corbeille
+cardfields/  une vCard en champs de carnet d'adresses de téléphone, et le retour
+android/     l'application : compte Android, adaptateur de synchronisation, écrans
+```
+
+L'application reprend `core`, `engine` et `weblogin` sans changement :
+gomobile les lie en une bibliothèque qu'appelle le code Kotlin. Le code Kotlin
+n'utilise que les bibliothèques d'Android, sans dépendance extérieure.
+
+**La synchronisation** passe par l'adaptateur de synchronisation d'Android, qui
+accorde le réseau pendant qu'il tourne. Chaque contact du téléphone garde son
+identifiant Proton et sa version. Un passage envoie d'abord les changements du
+téléphone, puis reçoit ceux de Proton.
+
+**La fusion** se fait par sorte de champ (`cardfields.Apply`) : la fiche que
+Proton détient est relue, et seules les sortes de champs que le téléphone a
+changées sont réécrites. Une adresse de courriel gardée garde son groupe, et
+donc les clés et réglages que Proton y attache.
+
+**Les sessions** sont chiffrées par une clé du magasin de clés Android, qui ne
+quitte jamais le téléphone ; les sauvegardes Android en sont exclues. Un compte
+s'ouvre avec les jetons enregistrés, renouvelés seulement quand Proton le
+demande, et les opérations sur un même compte passent l'une après l'autre :
+deux renouvellements simultanés de la même session font que Proton la ferme.
+
+**La construction** :
+
+```
+scripts/android.sh            # un APK d'essai, signé par la clé de débogage
+scripts/android.sh release    # l'APK publié, signé par la clé de publication
+```
+
+Il faut Go, gomobile, le SDK Android avec son NDK, Gradle et un JDK 17 ou plus
+récent. La version de l'application est celle de `version/version.go`.
+L'action de publication construit et signe l'APK sur GitHub ; la clé n'y est
+gardée que dans les secrets du dépôt. Un contrôle lancé à chaque construction
+vérifie que chaque langue a tous les textes, avec les mêmes paramètres.
+
+Les captures de l'application sont prises sur un téléphone, avec un compte
+d'essai aux contacts inventés, puis anonymisées.
 
 ## Licence
 
