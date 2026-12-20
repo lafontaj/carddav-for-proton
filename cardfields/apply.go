@@ -14,8 +14,9 @@ import (
 // addresses, postal addresses, organisation, note, birthday and web
 // sites. A kind the phone left as it reads in old keeps its fields
 // untouched, with every parameter; only the kinds that changed are
-// written again. Everything a phone cannot show (photo, contact groups,
-// the keys and settings tied to an address, unknown fields) is kept.
+// written again. The photo changes only when the phone says it did (see
+// PhotoChange). Everything a phone cannot show (contact groups, the keys
+// and settings tied to an address, unknown fields) is kept.
 //
 // To build a new contact, pass an empty card as old.
 func Apply(old vcard.Card, c Contact) vcard.Card {
@@ -135,6 +136,16 @@ func Apply(old vcard.Card, c Contact) vcard.Card {
 			if u = strings.TrimSpace(u); u != "" {
 				out.AddValue(vcard.FieldURL, u)
 			}
+		}
+	}
+
+	switch c.PhotoChange {
+	case PhotoRemove:
+		delete(out, vcard.FieldPhoto)
+	case PhotoSet:
+		if v, ok := photoValue(c.Photo); ok {
+			delete(out, vcard.FieldPhoto)
+			out.Add(vcard.FieldPhoto, &vcard.Field{Value: v})
 		}
 	}
 

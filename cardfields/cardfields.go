@@ -25,6 +25,18 @@ type Contact struct {
 	// another form is passed on as it is.
 	Birthday string   `json:"birthday,omitempty"`
 	URLs     []string `json:"urls,omitempty"`
+
+	// Photo is the image of the contact, in base64, as Proton holds it;
+	// PhotoTag tells one image from another without carrying it. Both
+	// are empty when the card has no image a phone can show.
+	Photo    string `json:"photo,omitempty"`
+	PhotoTag string `json:"photoTag,omitempty"`
+	// PhotoChange says what a phone did to the photo: PhotoSet when Photo
+	// holds a new image, PhotoRemove when the image was taken away, and
+	// nothing when the photo is left as Proton has it. A photo read back
+	// from a phone is never sent unless it changed there: the phone
+	// compresses the images it keeps again, and each round would wear it.
+	PhotoChange string `json:"photoChange,omitempty"`
 }
 
 // Name is the structured name, with the name as it is shown.
@@ -136,6 +148,8 @@ func From(card vcard.Card) Contact {
 			c.URLs = append(c.URLs, v)
 		}
 	}
+
+	c.Photo, c.PhotoTag = photoOf(card)
 
 	return c
 }
