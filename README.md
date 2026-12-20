@@ -309,7 +309,7 @@ carddav-for-proton version
 application of an Android phone, with no server and no computer: the
 application talks to Proton directly, as the Linux program does.
 
-![The application's screen](docs/images/android-main-en.png)
+<p align="center"><img src="docs/images/android-main-en.png" alt="The application's screen" width="300"></p>
 
 ### What it does
 
@@ -366,7 +366,7 @@ Proton, Proton's version is kept and the phone's goes to the trash. *Restore*
 creates the contact again at Proton; copies are kept 90 days by default, a
 delay that can be set.
 
-![Trash](docs/images/android-trash-en.png)
+<p align="center"><img src="docs/images/android-trash-en.png" alt="Trash" width="300"></p>
 
 A synchronisation that would delete more than 10 contacts at Proton at once
 (a number that can be set) deletes nothing: it waits until you confirm the
@@ -380,7 +380,7 @@ notification), a contact changed on both sides, a session to renew, a failed
 synchronisation, and Proton unreachable for more than two hours. Each kind can
 be turned off on its own in Android's notification settings.
 
-![Notification of deletions waiting](docs/images/android-notification-en.png)
+<p align="center"><img src="docs/images/android-notification-en.png" alt="Notification of deletions waiting" width="450"></p>
 
 ### What to know
 

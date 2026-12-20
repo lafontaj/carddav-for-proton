@@ -323,7 +323,7 @@ carddav-for-proton version
 l'application Contacts d'un téléphone Android, sans serveur ni ordinateur :
 l'application parle directement à Proton, comme le programme Linux.
 
-![Écran de l'application](docs/images/android-main-fr.png)
+<p align="center"><img src="docs/images/android-main-fr.png" alt="Écran de l'application" width="300"></p>
 
 ### Ce qu'elle fait
 
@@ -381,7 +381,7 @@ téléphone et chez Proton, la version de Proton est gardée et celle du télép
 va dans la corbeille. *Restaurer* recrée le contact chez Proton ; les copies
 sont gardées 90 jours par défaut, une durée réglable.
 
-![Corbeille](docs/images/android-trash-fr.png)
+<p align="center"><img src="docs/images/android-trash-fr.png" alt="Corbeille" width="300"></p>
 
 Une synchronisation qui supprimerait chez Proton plus de 10 contacts d'un coup
 (un nombre réglable) ne supprime rien : elle attend que vous confirmiez les
@@ -396,7 +396,7 @@ session à renouveler, un échec de synchronisation, et Proton injoignable
 depuis plus de deux heures. Chaque catégorie se coupe à part dans les réglages
 des notifications d'Android.
 
-![Notification de conflit](docs/images/android-notification-fr.png)
+<p align="center"><img src="docs/images/android-notification-fr.png" alt="Notification de conflit" width="450"></p>
 
 ### Ce qu'il faut savoir
 
