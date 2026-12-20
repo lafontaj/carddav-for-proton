@@ -6,6 +6,7 @@ import (
 	"os"
 	"time"
 
+	"github.com/ProtonMail/go-proton-api"
 	"github.com/emersion/go-vcard"
 
 	"github.com/lafontaj/carddav-for-proton/cardfields"
@@ -25,10 +26,16 @@ func (e *SessionError) Error() string { return e.msg }
 func (e *SessionError) Unwrap() error { return e.Err }
 
 // OpenBook opens the stored session of one book for a short use, such as
-// one synchronisation on a phone. Renewed tokens are stored as the
-// service stores them. close releases the connections; the session stays
-// open at Proton.
-func (e *Engine) OpenBook(ctx context.Context, slug string) (account *core.Account, email string, close func(), err error) {
+// one synchronisation on a phone. close releases the connections; the
+// session stays open at Proton.
+//
+// The stored tokens are used as they are: Proton renews them only when it
+// asks for it, and the renewed tokens are stored at once. Renewing them at
+// every opening, as the service does once at its start, would let two
+// openings at the same moment present the same refresh token; Proton
+// refuses the second and closes the session. onDeauth, when set, is called
+// if Proton refuses to renew the session.
+func (e *Engine) OpenBook(ctx context.Context, slug string, onDeauth func()) (account *core.Account, email string, close func(), err error) {
 	if e.OpenAccount != nil {
 		a, mail, err := e.OpenAccount(ctx, slug)
 		if err != nil {
@@ -37,16 +44,37 @@ func (e *Engine) OpenBook(ctx context.Context, slug string) (account *core.Accou
 		return a, mail, func() {}, nil
 	}
 
-	m := e.newManager()
-	lb, err := e.resumeProton(ctx, m, slug)
+	sess, err := e.Secrets.Session(slug)
 	if err != nil {
+		return nil, "", nil, &SessionError{msg: i18n.T("no session in the keyring (%v); run: carddav-for-proton login %s", err, slug), Err: err}
+	}
+
+	m := e.newManager()
+	c := m.NewClient(sess.UID, sess.AccessToken, sess.RefreshToken)
+	release := func() {
+		c.Close()
 		m.Close()
+	}
+	c.AddAuthHandler(func(a proton.Auth) {
+		if err := e.Secrets.UpdateTokens(slug, a.UID, a.AccessToken, a.RefreshToken); err != nil {
+			e.logf("%s", i18n.T("book %s: could not store the renewed session: %v", slug, err))
+		}
+	})
+	if onDeauth != nil {
+		c.AddDeauthHandler(onDeauth)
+	}
+
+	keys, err := core.UnlockWithKeyPassword(ctx, c, sess.KeyPassword)
+	if err != nil {
+		release()
 		return nil, "", nil, err
 	}
-	return lb.account, lb.email, func() {
-		lb.close()
-		m.Close()
-	}, nil
+	uctx, cancel := context.WithTimeout(ctx, 20*time.Second)
+	if user, err := c.GetUser(uctx); err == nil {
+		email = user.Email
+	}
+	cancel()
+	return core.NewAccount(c, keys), email, release, nil
 }
 
 // The writing of a phone. A phone sends the fields it stores (see

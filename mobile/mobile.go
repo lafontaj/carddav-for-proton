@@ -15,6 +15,7 @@ import (
 	"net/url"
 	"path/filepath"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/ProtonMail/go-proton-api"
@@ -65,6 +66,30 @@ type Bridge struct {
 
 	mu   sync.Mutex
 	last string
+
+	// busy holds one lock per book: an operation that uses a book's
+	// session (a synchronisation, a restore, a sign-out) waits for the
+	// one in progress, so that two of them never renew the same session
+	// at once, which makes Proton close it.
+	busyMu sync.Mutex
+	busy   map[string]*sync.Mutex
+}
+
+// lock takes the lock of a book and returns what releases it.
+func (b *Bridge) lock(slug string) func() {
+	b.busyMu.Lock()
+	if b.busy == nil {
+		b.busy = map[string]*sync.Mutex{}
+	}
+	l := b.busy[slug]
+	if l == nil {
+		l = &sync.Mutex{}
+		b.busy[slug] = l
+	}
+	b.busyMu.Unlock()
+	l.Lock()
+	var once sync.Once
+	return func() { once.Do(l.Unlock) }
 }
 
 // NewBridge opens the engine on the application's own folder.
@@ -153,6 +178,10 @@ const (
 	FailOther    = "other"
 )
 
+// codeInvalidRefreshToken is Proton's answer to a refresh token it no
+// longer accepts: the session is closed.
+const codeInvalidRefreshToken = 10013
+
 // kind sorts a failure. The network comes first: a session that could not
 // be resumed for want of network is still good.
 func kind(err error) string {
@@ -176,7 +205,7 @@ func kind(err error) string {
 		return FailSession
 	}
 	var ae *proton.APIError
-	if errors.As(err, &ae) && ae.Status == 401 {
+	if errors.As(err, &ae) && (ae.Status == 401 || ae.Code == codeInvalidRefreshToken) {
 		return FailSession
 	}
 	return FailOther
@@ -204,6 +233,7 @@ func (b *Bridge) Books() (string, error) {
 // Nothing is deleted at Proton. If Proton cannot be reached the session
 // is forgotten all the same and expires there on its own.
 func (b *Bridge) Logout(slug string) error {
+	defer b.lock(slug)()
 	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
 	defer cancel()
 	_, err := b.e.Logout(ctx, slug)
@@ -221,6 +251,8 @@ type Book struct {
 	account *core.Account
 	email   string
 	release func()
+	unlock  func()
+	deauth  *atomic.Bool
 	ctx     context.Context
 	cancel  context.CancelFunc
 	once    sync.Once
@@ -229,18 +261,33 @@ type Book struct {
 	last string
 }
 
-// OpenBook resumes the stored session of a book.
-// The book keeps its short name, for the trash. On failure, LastFailure
-// of the bridge tells its kind.
+// OpenBook opens the stored session of a book. It waits while another
+// operation uses the same book, until that one is closed: always Close a
+// book. On failure, LastFailure of the bridge tells its kind.
 func (b *Bridge) OpenBook(slug string) (*Book, error) {
+	unlock := b.lock(slug)
+	deauth := &atomic.Bool{}
 	ctx, cancel := context.WithTimeout(context.Background(), syncTimeout)
-	a, email, release, err := b.e.OpenBook(ctx, slug)
-	b.setLast(kind(err))
+	a, email, release, err := b.e.OpenBook(ctx, slug, func() { deauth.Store(true) })
+	b.setLast(failure(err, deauth))
 	if err != nil {
 		cancel()
+		unlock()
 		return nil, err
 	}
-	return &Book{e: b.e, slug: slug, account: a, email: email, release: release, ctx: ctx, cancel: cancel}, nil
+	return &Book{
+		e: b.e, slug: slug, account: a, email: email, release: release, unlock: unlock,
+		deauth: deauth, ctx: ctx, cancel: cancel,
+	}, nil
+}
+
+// failure sorts a failure, knowing whether Proton refused to renew the
+// session.
+func failure(err error, deauth *atomic.Bool) string {
+	if err != nil && deauth.Load() {
+		return FailSession
+	}
+	return kind(err)
 }
 
 // LastFailure is the kind of the last failure of OpenBook: "" when it
@@ -265,7 +312,7 @@ func (bk *Book) Account() string { return bk.email }
 // [{"id","etag"}].
 func (bk *Book) List() (string, error) {
 	entries, err := bk.account.List(bk.ctx)
-	bk.setLast(kind(err))
+	bk.setLast(failure(err, bk.deauth))
 	if err != nil {
 		return "", err
 	}
@@ -285,7 +332,7 @@ func (bk *Book) List() (string, error) {
 // "id" and "etag" beside them.
 func (bk *Book) Get(id string) (string, error) {
 	f, err := bk.account.Get(bk.ctx, id)
-	bk.setLast(kind(err))
+	bk.setLast(failure(err, bk.deauth))
 	if err != nil {
 		return "", err
 	}
@@ -315,6 +362,7 @@ func (bk *Book) Close() {
 	bk.once.Do(func() {
 		bk.cancel()
 		bk.release()
+		bk.unlock()
 	})
 }
 
@@ -340,7 +388,7 @@ func (bk *Book) Update(id, etag, contact string) (string, error) {
 		return "", err
 	}
 	entry, err := bk.e.UpdateFromPhone(bk.ctx, bk.account, bk.slug, id, etag, c)
-	bk.setLast(kind(err))
+	bk.setLast(failure(err, bk.deauth))
 	if err != nil {
 		return "", err
 	}
@@ -355,7 +403,7 @@ func (bk *Book) Create(contact string) (string, error) {
 		return "", err
 	}
 	entry, err := bk.e.CreateFromPhone(bk.ctx, bk.account, c)
-	bk.setLast(kind(err))
+	bk.setLast(failure(err, bk.deauth))
 	if err != nil {
 		return "", err
 	}
@@ -365,7 +413,7 @@ func (bk *Book) Create(contact string) (string, error) {
 // Delete deletes a contact at Proton after keeping a copy in the trash.
 func (bk *Book) Delete(id string) error {
 	err := bk.e.DeleteFromPhone(bk.ctx, bk.account, bk.slug, id)
-	bk.setLast(kind(err))
+	bk.setLast(failure(err, bk.deauth))
 	return err
 }
 
@@ -373,7 +421,7 @@ func (bk *Book) Delete(id string) error {
 // {"id","etag"}.
 func (bk *Book) Restore(trashID string) (string, error) {
 	entry, err := bk.e.RestoreFromTrash(bk.ctx, bk.account, bk.slug, trashID)
-	bk.setLast(kind(err))
+	bk.setLast(failure(err, bk.deauth))
 	if err != nil {
 		return "", err
 	}

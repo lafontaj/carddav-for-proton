@@ -22,7 +22,12 @@ class TrashActivity : Activity() {
     private lateinit var slug: String
     private lateinit var list: LinearLayout
     private lateinit var status: TextView
+    private lateinit var empty: Button
     private var pad = 0
+
+    // A restore in progress: the buttons wait for it, so that restores
+    // follow one another instead of running at once.
+    private var busy = false
     private val bridge by lazy { Core.bridge(this) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -50,10 +55,11 @@ class TrashActivity : Activity() {
         layout.addView(status)
         list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         layout.addView(list)
-        layout.addView(Button(this).apply {
+        empty = Button(this).apply {
             text = getString(R.string.trash_empty)
             setOnClickListener { confirmEmpty() }
-        })
+        }
+        layout.addView(empty)
 
         val root = ScrollView(this).apply { addView(layout) }
         root.setOnApplyWindowInsetsListener { view, insets ->
@@ -76,6 +82,7 @@ class TrashActivity : Activity() {
     }
 
     private fun show() {
+        empty.isEnabled = !busy
         list.removeAllViews()
         val items = items()
         if (items.length() == 0) {
@@ -100,10 +107,12 @@ class TrashActivity : Activity() {
             val buttons = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
             buttons.addView(Button(this).apply {
                 text = getString(R.string.trash_restore)
+                isEnabled = !busy
                 setOnClickListener { restore(id) }
             })
             buttons.addView(Button(this).apply {
                 text = getString(R.string.trash_remove)
+                isEnabled = !busy
                 setOnClickListener { confirmRemove(id, name) }
             })
             list.addView(buttons)
@@ -112,7 +121,10 @@ class TrashActivity : Activity() {
 
     /** Creates the contact again at Proton; the next synchronisation brings it to the phone. */
     private fun restore(id: String) {
+        if (busy) return
+        busy = true
         status.text = getString(R.string.trash_restoring)
+        show()
         thread {
             val message = try {
                 val book = bridge.openBook(slug)
@@ -127,6 +139,7 @@ class TrashActivity : Activity() {
                 getString(R.string.failed_action, e.message)
             }
             runOnUiThread {
+                busy = false
                 status.text = message
                 show()
             }
