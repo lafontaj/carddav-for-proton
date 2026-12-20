@@ -371,9 +371,15 @@ apparaît dans le choix des comptes affichés.
 
 L'éditeur de Contacts propose les champs que l'application transmet à Proton :
 nom, surnom, téléphones, courriels, adresses, entreprise et titre, note,
-anniversaire, sites web. Tout ce que le téléphone n'affiche pas (photo,
-groupes, clés et réglages de chiffrement d'une adresse) reste chez Proton tel
+anniversaire, sites web, et la photo. Tout ce que le téléphone n'affiche pas
+(groupes, clés et réglages de chiffrement d'une adresse) reste chez Proton tel
 quel : seuls les champs modifiés sont réécrits.
+
+Une photo choisie sur le téléphone est envoyée à Proton réduite comme celles du
+client web de Proton, à 180 pixels sur le petit côté. Une photo n'est envoyée
+que si elle a été changée sur le téléphone : Android recompresse chaque image
+qu'il garde, et renvoyer sa copie abîmerait un peu plus la photo à chaque
+synchronisation.
 
 Avant qu'un contact soit supprimé chez Proton, l'application en garde une copie
 dans la **corbeille** du compte. Si un contact a été modifié à la fois sur le
@@ -402,8 +408,10 @@ des notifications d'Android.
 
 - Android attend une trentaine de secondes après une modification avant de
   l'envoyer, pour envoyer d'un coup les modifications faites à la suite.
-- Une photo, un nom phonétique ou un groupe choisis sur le téléphone ne sont
-  pas envoyés à Proton.
+- Un nom phonétique ou un groupe choisis sur le téléphone ne sont pas envoyés
+  à Proton.
+- L'application Contacts recadre au carré la photo qu'on lui donne : une photo
+  choisie sur le téléphone arrive carrée chez Proton.
 - Retirer le compte, dans l'application ou dans les réglages d'Android, efface
   ses contacts du téléphone ; rien n'est supprimé chez Proton.
 
@@ -566,6 +574,14 @@ téléphone, puis reçoit ceux de Proton.
 Proton détient est relue, et seules les sortes de champs que le téléphone a
 changées sont réécrites. Une adresse de courriel gardée garde son groupe, et
 donc les clés et réglages que Proton y attache.
+
+**Les photos** voyagent dans la carte chiffrée, sous forme d'image intégrée à
+la carte. Android recompresse chaque photo qu'il reçoit, si bien que la photo
+relue ne correspond jamais à celle écrite : chaque contact garde l'empreinte
+de la photo que détient Proton et celle de la photo telle que le téléphone l'a
+stockée, et une photo n'est envoyée que si celle du téléphone ne correspond
+plus à la seconde empreinte. Un contact écrit par une version antérieure de
+l'application est relu une fois, pour recevoir sa photo.
 
 **Les sessions** sont chiffrées par une clé du magasin de clés Android, qui ne
 quitte jamais le téléphone ; les sauvegardes Android en sont exclues. Un compte

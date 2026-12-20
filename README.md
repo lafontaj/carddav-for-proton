@@ -356,9 +356,15 @@ show.
 
 The Contacts editor offers the fields the application carries to Proton:
 name, nickname, phones, e-mail addresses, postal addresses, company and
-title, note, birthday, web sites. Everything the phone does not show (photo,
-groups, the keys and encryption settings of an address) stays at Proton as it
-is: only the fields that changed are written again.
+title, note, birthday, web sites, and the photo. Everything the phone does
+not show (groups, the keys and encryption settings of an address) stays at
+Proton as it is: only the fields that changed are written again.
+
+A photo set on the phone is sent to Proton made as small as the photos of
+Proton's web client, with a short side of 180 pixels. A photo is sent only
+when it was changed on the phone: Android compresses again every image it
+keeps, and sending back the copy it holds would wear the photo a little more
+at every synchronisation.
 
 Before a contact is deleted at Proton, the application keeps a copy of it in
 the account's **trash**. When a contact was changed both on the phone and at
@@ -386,7 +392,9 @@ be turned off on its own in Android's notification settings.
 
 - Android waits about thirty seconds after a change before sending it, so as
   to send at once the changes made one after the other.
-- A photo, a phonetic name or a group set on the phone is not sent to Proton.
+- A phonetic name or a group set on the phone is not sent to Proton.
+- The Contacts application crops the photo it is given to a square: a photo
+  set on the phone reaches Proton as a square.
 - Removing the account, in the application or in Android's settings, removes
   its contacts from the phone; nothing is deleted at Proton.
 
@@ -546,6 +554,14 @@ Proton's.
 is read again, and only the kinds of fields the phone changed are written
 again. An e-mail address that is kept keeps its group, and so the keys and
 settings Proton ties to it.
+
+**Photos** travel in the encrypted card, as an image in the card itself.
+Android compresses again every photo it is given, so the photo read back
+never matches the one written: each contact keeps the tag of the photo Proton
+holds and the tag of the photo as the phone stored it, and a photo is sent
+only when the one on the phone no longer matches the second tag. A contact
+written by an older version of the application is brought in again once, to
+receive its photo.
 
 **Sessions** are encrypted with a key of the Android keystore, which never
 leaves the phone; Android's backups leave them out. An account opens with the
