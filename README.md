@@ -382,8 +382,14 @@ deletions or put the contacts back.
 
 The application only notifies what asks you to act or to know: deletions
 waiting for an answer (with *Confirm* and *Put the contacts back* in the
-notification), a contact changed on both sides, a session to renew, a failed
-synchronisation, and Proton unreachable for more than two hours. Each kind can
+notification), a contact changed on both sides, a contact Proton refused, a
+session to renew, a failed synchronisation, and Proton unreachable for more
+than two hours.
+
+A contact Proton refuses, such as one whose e-mail address has a name before
+it, does not stop the synchronisation: it stays as it is on the phone, the
+screen and a notification name it with Proton's reason, and it is sent again
+once corrected. Each kind can
 be turned off on its own in Android's notification settings.
 
 <p align="center"><img src="docs/images/android-notification-en.png" alt="Notification of deletions waiting" width="450"></p>

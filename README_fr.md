@@ -397,9 +397,14 @@ suppressions ou que vous rétablissiez les contacts.
 
 L'application ne notifie que ce qui demande d'agir ou de savoir : des
 suppressions en attente de réponse (avec *Confirmer* et *Rétablir les
-contacts* dans la notification), un contact modifié des deux côtés, une
-session à renouveler, un échec de synchronisation, et Proton injoignable
-depuis plus de deux heures. Chaque catégorie se coupe à part dans les réglages
+contacts* dans la notification), un contact modifié des deux côtés, un
+contact refusé par Proton, une session à renouveler, un échec de
+synchronisation, et Proton injoignable depuis plus de deux heures.
+
+Un contact que Proton refuse, par exemple parce qu'un nom précède son adresse
+de courriel, n'arrête pas la synchronisation : il reste tel quel sur le
+téléphone, l'écran et une notification le nomment avec la raison donnée par
+Proton, et il est renvoyé une fois corrigé. Chaque catégorie se coupe à part dans les réglages
 des notifications d'Android.
 
 <p align="center"><img src="docs/images/android-notification-fr.png" alt="Notification de conflit" width="450"></p>
