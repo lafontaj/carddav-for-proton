@@ -113,6 +113,16 @@ object Notifier {
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             post(context, name, CONFLICT, text, open(context, name, trash, CONFLICT))
         }
+
+        // Proton refused some contacts: said on the failure channel, which
+        // the line above has just cleared, with their names to correct.
+        if (c.refused.isNotEmpty()) {
+            post(
+                context, name, FAILURE,
+                context.resources.getQuantityString(R.plurals.refused, c.refused.size, c.refused.size, c.refused.joinToString("; ")),
+                open(context, name, mainScreen(context), FAILURE)
+            )
+        }
     }
 
     /** After a synchronisation that failed; kind is that of the Go part. */

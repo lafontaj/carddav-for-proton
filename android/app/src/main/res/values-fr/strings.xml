@@ -66,6 +66,10 @@
         <item quantity="one">%1$d contact modifié ici et chez Proton : la version de Proton est gardée, celle du téléphone est dans la corbeille.</item>
         <item quantity="other">%1$d contacts modifiés ici et chez Proton : la version de Proton est gardée, celle du téléphone est dans la corbeille.</item>
     </plurals>
+    <plurals name="refused">
+        <item quantity="one">%1$d contact refusé par Proton, gardé sur le téléphone jusqu’à sa correction : %2$s</item>
+        <item quantity="other">%1$d contacts refusés par Proton, gardés sur le téléphone jusqu’à leur correction : %2$s</item>
+    </plurals>
     <string name="channel_held">Suppressions en attente de réponse</string>
     <string name="channel_conflict">Contacts modifiés des deux côtés</string>
     <string name="channel_session">Session à renouveler</string>

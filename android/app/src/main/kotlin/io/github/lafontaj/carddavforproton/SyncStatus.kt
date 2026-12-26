@@ -22,6 +22,8 @@ class SyncStatus(context: Context, private val account: String) {
     val conflicts get() = prefs.getInt("$account.conflicts", 0)
     /** Deletions held back because there were too many at once. */
     val held get() = prefs.getInt("$account.held", 0)
+    /** Contacts Proton refused, each with Proton's reason, one per line. */
+    val refused get() = (prefs.getString("$account.refused", "") ?: "").lines().filter { it.isNotEmpty() }
     /** "" after a success, else "network", "session" or "other". */
     val failure get() = prefs.getString("$account.failure", "") ?: ""
     val detail get() = prefs.getString("$account.detail", "") ?: ""
@@ -53,6 +55,7 @@ class SyncStatus(context: Context, private val account: String) {
         .putInt("$account.sent", c.sent)
         .putInt("$account.conflicts", c.conflicts)
         .putInt("$account.held", c.held)
+        .putString("$account.refused", c.refused.joinToString("\n"))
         .putString("$account.failure", "")
         .putString("$account.detail", "")
         .putLong("$account.unreachable", 0L)

@@ -49,6 +49,8 @@ class ContactsWriter(private val account: Account, private val provider: Content
         val sent: Int, val conflicts: Int, val held: Int,
         /** The names of the contacts in conflict, for the notification. */
         val conflictNames: List<String> = emptyList(),
+        /** Contacts Proton refused, each as its name and Proton's reason. */
+        val refused: List<String> = emptyList(),
     )
 
     /** What the user decided about deletions, and the limit above which they are held. */
@@ -56,6 +58,7 @@ class ContactsWriter(private val account: Account, private val provider: Content
 
     private class Sent(
         val sent: Int, val conflicts: Int, val held: Int, val keepDeleted: Set<String>, val conflictNames: List<String>,
+        val refused: List<String>, val keepRefused: Set<String>,
     )
 
     private class Local(val id: Long, val etag: String?, val dirty: Boolean, val deleted: Boolean, val format: String?)
@@ -74,8 +77,11 @@ class ContactsWriter(private val account: Account, private val provider: Content
 
     fun sync(book: Book, deletions: Deletions): Counts {
         val up = send(book, deletions)
-        val down = receive(book, up.keepDeleted)
-        return down.copy(sent = up.sent, conflicts = up.conflicts, held = up.held, conflictNames = up.conflictNames)
+        val down = receive(book, up.keepDeleted + up.keepRefused)
+        return down.copy(
+            sent = up.sent, conflicts = up.conflicts, held = up.held,
+            conflictNames = up.conflictNames, refused = up.refused,
+        )
     }
 
     /** Sends the changes made on the phone to Proton. */
@@ -87,6 +93,10 @@ class ContactsWriter(private val account: Account, private val provider: Content
         val changed = ArrayList<Pair<Long, Local>>()
         val deleted = ArrayList<Pair<String, Long>>()
         val sources = HashMap<Long, String>()
+        // A contact Proton refuses stays as it is on the phone, waiting to
+        // be corrected, and is sent again at each pass; the others go on.
+        val refused = ArrayList<String>()
+        val keepRefused = HashSet<String>()
 
         provider.query(
             rawUri,
@@ -116,7 +126,13 @@ class ContactsWriter(private val account: Account, private val provider: Content
             // A contact being typed may have no field yet: next pass.
             if (contact.length() == 0) continue
             val photo = photoToSend(id, contact)
-            val entry = JSONObject(book.create(contact.toString()))
+            val entry = try {
+                JSONObject(book.create(contact.toString()))
+            } catch (e: Exception) {
+                if (book.lastFailure() != Mobile.FailRefused) throw e
+                refused.add(refusal(contact, e))
+                continue
+            }
             provider.update(
                 itemUri(rawUri, id),
                 ContentValues().apply {
@@ -145,11 +161,20 @@ class ContactsWriter(private val account: Account, private val provider: Content
                 )
                 sent++
             } catch (e: Exception) {
-                // Changed at Proton too: Proton's version wins and is
-                // brought in below; the phone's version is in the trash.
-                if (book.lastFailure() != Mobile.FailConflict) throw e
-                conflicts++
-                contact.optJSONObject("name")?.optString("formatted")?.takeIf { it.isNotBlank() }?.let { conflictNames.add(it) }
+                when (book.lastFailure()) {
+                    // Changed at Proton too: Proton's version wins and is
+                    // brought in below; the phone's version is in the trash.
+                    Mobile.FailConflict -> {
+                        conflicts++
+                        contact.optJSONObject("name")?.optString("formatted")?.takeIf { it.isNotBlank() }?.let { conflictNames.add(it) }
+                    }
+                    // Kept as the phone has it, not overwritten below.
+                    Mobile.FailRefused -> {
+                        refused.add(refusal(contact, e))
+                        keepRefused.add(sources.getValue(id))
+                    }
+                    else -> throw e
+                }
             }
         }
 
@@ -160,7 +185,7 @@ class ContactsWriter(private val account: Account, private val provider: Content
             }
             deleted.size > deletions.limit && !deletions.confirmed -> {
                 deleted.forEach { keep.add(it.first) }
-                return Sent(sent, conflicts, deleted.size, keep, conflictNames)
+                return Sent(sent, conflicts, deleted.size, keep, conflictNames, refused, keepRefused)
             }
             else -> for ((source, id) in deleted) {
                 book.delete(source)
@@ -168,7 +193,17 @@ class ContactsWriter(private val account: Account, private val provider: Content
                 sent++
             }
         }
-        return Sent(sent, conflicts, 0, keep, conflictNames)
+        return Sent(sent, conflicts, 0, keep, conflictNames, refused, keepRefused)
+    }
+
+    /** A refused contact, as its name and the reason Proton gave. */
+    private fun refusal(contact: JSONObject, e: Exception): String {
+        val n = contact.optJSONObject("name")
+        val name = n?.optString("formatted")?.takeIf { it.isNotBlank() }
+            ?: listOfNotNull(n?.optString("given"), n?.optString("family")).filter { it.isNotBlank() }.joinToString(" ")
+                .ifBlank { contact.optJSONArray("emails")?.optJSONObject(0)?.optString("value") ?: "?" }
+        val reason = (e.message ?: "").removePrefix("refused:").trim()
+        return if (reason.isEmpty()) name else "$name ($reason)"
     }
 
     /** Brings in the changes made at Proton. keepDeleted are deletions held back. */

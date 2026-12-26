@@ -42,6 +42,8 @@ func TestKinds(t *testing.T) {
 		{"session refused", &engine.SessionError{Err: &proton.APIError{Status: 422}}, FailSession},
 		{"no session", &engine.SessionError{Err: engine.ErrNoSecret}, FailSession},
 		{"revoked", &core.Error{Code: core.CodeAPI, Err: &proton.APIError{Status: 401}}, FailSession},
+		{"address refused", &core.Error{Code: core.CodeAPI, Err: &proton.APIError{Status: 422, Code: 2050}}, FailRefused},
+		{"request refused", &core.Error{Code: core.CodeAPI, Err: &proton.APIError{Status: 400}}, FailRefused},
 		{"refresh token refused", &core.Error{Code: core.CodeAPI, Err: &proton.APIError{Status: 400, Code: 10013}}, FailSession},
 		{"conflict", &core.Error{Code: core.CodeConflict, Err: errors.New("changed")}, FailConflict},
 		{"timeout", context.DeadlineExceeded, FailNetwork},

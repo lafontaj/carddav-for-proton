@@ -179,7 +179,10 @@ const (
 	// FailConflict: the contact changed at Proton and on the phone; the
 	// phone's version is in the trash and Proton's version wins.
 	FailConflict = "conflict"
-	FailOther    = "other"
+	// FailRefused: Proton refused the contact itself, such as an e-mail
+	// address it does not accept; the others can still be sent.
+	FailRefused = "refused"
+	FailOther   = "other"
 )
 
 // codeInvalidRefreshToken is Proton's answer to a refresh token it no
@@ -211,6 +214,11 @@ func kind(err error) string {
 	var ae *proton.APIError
 	if errors.As(err, &ae) && (ae.Status == 401 || ae.Code == codeInvalidRefreshToken) {
 		return FailSession
+	}
+	// What Proton finds wrong in the contact sent, not in the session:
+	// 422 for a field it does not accept, 400 for a request it cannot read.
+	if errors.As(err, &ae) && (ae.Status == 422 || ae.Status == 400) {
+		return FailRefused
 	}
 	return FailOther
 }

@@ -67,6 +67,10 @@
         <item quantity="one">%1$d contacto alterado aqui e no Proton: foi mantida a versão do Proton, a do telemóvel está no lixo.</item>
         <item quantity="other">%1$d contactos alterados aqui e no Proton: foi mantida a versão do Proton, a do telemóvel está no lixo.</item>
     </plurals>
+    <plurals name="refused">
+        <item quantity="one">%1$d contacto recusado pelo Proton, mantido no telemóvel até ser corrigido: %2$s</item>
+        <item quantity="other">%1$d contactos recusados pelo Proton, mantidos no telemóvel até serem corrigidos: %2$s</item>
+    </plurals>
     <string name="channel_held">Eliminações à espera de resposta</string>
     <string name="channel_conflict">Contactos alterados dos dois lados</string>
     <string name="channel_session">Sessão a renovar</string>

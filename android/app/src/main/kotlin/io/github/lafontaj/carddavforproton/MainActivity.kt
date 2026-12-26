@@ -250,6 +250,10 @@ class MainActivity : Activity() {
                     getString(R.string.status_ok, time, contacts, s.added, s.changed, s.removed, s.sent)
                 }
                 if (s.conflicts > 0) text += "\n" + resources.getQuantityString(R.plurals.conflicts, s.conflicts, s.conflicts)
+                val refused = s.refused
+                if (refused.isNotEmpty()) {
+                    text += "\n" + resources.getQuantityString(R.plurals.refused, refused.size, refused.size, refused.joinToString("; "))
+                }
                 text
             }
             Mobile.FailNetwork -> getString(R.string.status_failed, time, getString(R.string.fail_network))

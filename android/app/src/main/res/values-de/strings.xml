@@ -67,6 +67,10 @@
         <item quantity="one">%1$d Kontakt wurde hier und bei Proton geändert: Die Version von Proton wurde behalten, die des Telefons liegt im Papierkorb.</item>
         <item quantity="other">%1$d Kontakte wurden hier und bei Proton geändert: Die Version von Proton wurde behalten, die des Telefons liegt im Papierkorb.</item>
     </plurals>
+    <plurals name="refused">
+        <item quantity="one">%1$d Kontakt von Proton abgelehnt, bleibt bis zur Korrektur auf dem Telefon: %2$s</item>
+        <item quantity="other">%1$d Kontakte von Proton abgelehnt, bleiben bis zur Korrektur auf dem Telefon: %2$s</item>
+    </plurals>
     <string name="channel_held">Löschungen, die auf eine Antwort warten</string>
     <string name="channel_conflict">Auf beiden Seiten geänderte Kontakte</string>
     <string name="channel_session">Zu erneuernde Sitzung</string>

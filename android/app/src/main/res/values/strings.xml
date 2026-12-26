@@ -66,6 +66,10 @@
         <item quantity="one">%1$d contact changed both here and at Proton: Proton\'s version was kept, the phone\'s is in the trash.</item>
         <item quantity="other">%1$d contacts changed both here and at Proton: Proton\'s version was kept, the phone\'s is in the trash.</item>
     </plurals>
+    <plurals name="refused">
+        <item quantity="one">%1$d contact refused by Proton, kept on the phone until it is corrected: %2$s</item>
+        <item quantity="other">%1$d contacts refused by Proton, kept on the phone until they are corrected: %2$s</item>
+    </plurals>
     <string name="channel_held">Deletions waiting for an answer</string>
     <string name="channel_conflict">Contacts changed on both sides</string>
     <string name="channel_session">Session to renew</string>
