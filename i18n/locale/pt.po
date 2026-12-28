@@ -614,6 +614,12 @@ msgstr "O lixo deste livro de endereços está vazio."
 msgid "The user name is in the clipboard."
 msgstr "O nome de utilizador está na área de transferência."
 
+msgid "The window cannot open: Windows offers it no OpenGL 2.1, and the mesa folder next to the program could not be used: %v"
+msgstr "A janela não pode abrir: o Windows não lhe oferece o OpenGL 2.1, e não foi possível usar a pasta mesa junto ao programa: %v"
+
+msgid "The window cannot open: Windows offers it no OpenGL 2.1, which it needs to draw itself, as happens in virtual machines and over remote desktop. The mesa folder delivered with the program provides it: put it back next to the program, then open the window again. The service does not need OpenGL and is not affected."
+msgstr "A janela não pode abrir: o Windows não lhe oferece o OpenGL 2.1, de que precisa para se desenhar, como acontece em máquinas virtuais e por ambiente de trabalho remoto. A pasta mesa fornecida com o programa oferece-o: volte a colocá-la junto ao programa e abra de novo a janela. O serviço não precisa de OpenGL e não é afetado."
+
 msgid "This program is not installed yet. Install this version puts it in place with its service; you can then add your books."
 msgstr "Este programa ainda não está instalado. «Instalar esta versão» instala-o com o seu serviço; depois pode adicionar os seus livros de endereços."
 

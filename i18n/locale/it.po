@@ -614,6 +614,12 @@ msgstr "Il cestino di questa rubrica è vuoto."
 msgid "The user name is in the clipboard."
 msgstr "Il nome utente è negli appunti."
 
+msgid "The window cannot open: Windows offers it no OpenGL 2.1, and the mesa folder next to the program could not be used: %v"
+msgstr "La finestra non può aprirsi: Windows non le offre OpenGL 2.1, e non è stato possibile usare la cartella mesa accanto al programma: %v"
+
+msgid "The window cannot open: Windows offers it no OpenGL 2.1, which it needs to draw itself, as happens in virtual machines and over remote desktop. The mesa folder delivered with the program provides it: put it back next to the program, then open the window again. The service does not need OpenGL and is not affected."
+msgstr "La finestra non può aprirsi: Windows non le offre OpenGL 2.1, di cui ha bisogno per disegnarsi, come accade nelle macchine virtuali e tramite desktop remoto. La cartella mesa fornita con il programma lo offre: rimettetela accanto al programma, poi riaprite la finestra. Il servizio non ha bisogno di OpenGL e non è interessato."
+
 msgid "This program is not installed yet. Install this version puts it in place with its service; you can then add your books."
 msgstr "Questo programma non è ancora installato. «Installa questa versione» lo installa con il suo servizio; potrete poi aggiungere le vostre rubriche."
 

@@ -614,6 +614,12 @@ msgstr "Der Papierkorb dieses Adressbuchs ist leer."
 msgid "The user name is in the clipboard."
 msgstr "Der Benutzername ist in der Zwischenablage."
 
+msgid "The window cannot open: Windows offers it no OpenGL 2.1, and the mesa folder next to the program could not be used: %v"
+msgstr "Das Fenster kann sich nicht öffnen: Windows stellt ihm kein OpenGL 2.1 bereit, und der Ordner mesa neben dem Programm konnte nicht verwendet werden: %v"
+
+msgid "The window cannot open: Windows offers it no OpenGL 2.1, which it needs to draw itself, as happens in virtual machines and over remote desktop. The mesa folder delivered with the program provides it: put it back next to the program, then open the window again. The service does not need OpenGL and is not affected."
+msgstr "Das Fenster kann sich nicht öffnen: Windows stellt ihm kein OpenGL 2.1 bereit, das es zum Zeichnen braucht, wie in virtuellen Maschinen und über Remotedesktop. Der mit dem Programm gelieferte Ordner mesa stellt es bereit: Legen Sie ihn wieder neben das Programm und öffnen Sie dann das Fenster erneut. Der Dienst braucht kein OpenGL und ist nicht betroffen."
+
 msgid "This program is not installed yet. Install this version puts it in place with its service; you can then add your books."
 msgstr "Dieses Programm ist noch nicht installiert. „Diese Version installieren“ richtet es mit seinem Dienst ein; danach können Sie Ihre Adressbücher hinzufügen."
 

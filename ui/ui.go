@@ -1,6 +1,6 @@
-// Package ui is the window of the Linux program. It shows the books of
-// the running service and drives it through the control channel; it
-// never reads the settings or the keyring itself.
+// Package ui is the window of the program, on Linux and Windows. It
+// shows the books of the running service and drives it through the
+// control channel; it never reads the settings or the keyring itself.
 //
 // Every text goes through i18n, like the rest of the program; Fyne's own
 // translations are not used.
@@ -12,6 +12,7 @@ import (
 	"fmt"
 	"net/url"
 	"regexp"
+	"runtime"
 	"strings"
 	"sync"
 	"time"
@@ -59,6 +60,11 @@ type Options struct {
 	Show <-chan struct{}
 	// Installer puts the program in place; nil hides the Settings tab.
 	Installer Installer
+	// ServiceVersion is how the service words its version when it runs
+	// the same code as this window. Empty means this window's own: on
+	// Linux one file serves both, while on Windows the service runs the
+	// console program, a file of its own with its own fingerprint.
+	ServiceVersion string
 	// Shots, when set, runs once the window shows: the program that
 	// takes the screenshots of the documentation drives the window with
 	// it. The program for users leaves it nil.
@@ -128,7 +134,11 @@ func Run(opts Options) {
 		wanted = w.install.inner.MinSize().Height + 150
 	}
 	w.win.Resize(fyne.NewSize(860, windowHeight(wanted, screenHeight())))
-	w.win.CenterOnScreen()
+	// On Windows, centring moves the window once it shows, which is seen
+	// as a jump; Windows places a new window well by itself.
+	if runtime.GOOS != "windows" {
+		w.win.CenterOnScreen()
+	}
 
 	// With a system tray, closing the window hides it and the icon
 	// stays; without one, closing the window quits.
@@ -610,7 +620,11 @@ func (w *window) showVersions() {
 	w.versionsTxt.SetText(strings.Join(lines, "\n"))
 
 	var warns []string
-	serviceOther := w.serviceVer != "" && w.serviceVer != mine
+	sameAsService := mine
+	if w.opts.ServiceVersion != "" {
+		sameAsService = w.opts.ServiceVersion
+	}
+	serviceOther := w.serviceVer != "" && w.serviceVer != sameAsService
 	installedOther := w.haveInstall && w.installed.ProgramInstalled && !w.installed.ProgramCurrent
 	if serviceOther {
 		warns = append(warns, i18n.T("The service runs another version than this window."))

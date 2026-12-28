@@ -5,15 +5,42 @@ import (
 	"fmt"
 	"net"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"time"
 
 	"github.com/lafontaj/carddav-for-proton/i18n"
 )
 
-// What is proper to Linux: the folder of the trash, after the XDG
-// conventions, and the socket of the service, in the session's own
-// folder.
+// What is proper to Linux: the folders of the XDG conventions, the
+// socket of the service in the session's own folder, xdg-open for the
+// browser.
+
+// appFolders returns the folders of the index and of the trash:
+// ~/.cache/carddav-for-proton and ~/.local/share/carddav-for-proton/trash.
+func appFolders() (index, trash string, err error) {
+	cache, err := os.UserCacheDir()
+	if err != nil {
+		return "", "", err
+	}
+	data, err := dataHome()
+	if err != nil {
+		return "", "", err
+	}
+	return filepath.Join(cache, "carddav-for-proton"), filepath.Join(data, "carddav-for-proton", "trash"), nil
+}
+
+// openBrowser opens an address in the user's browser; a failure is left
+// to the user, who is shown the address.
+func openBrowser(url string) {
+	_ = exec.Command("xdg-open", url).Start()
+}
+
+// startCommand is the command that starts the service, shown when it
+// does not run and no installation is known.
+func startCommand(self string) string {
+	return self + " serve"
+}
 
 // dataHome returns XDG_DATA_HOME, or ~/.local/share.
 func dataHome() (string, error) {
@@ -80,3 +107,7 @@ func listenControl(path string) (net.Listener, error) {
 	}
 	return ln, nil
 }
+
+// serviceVersion is how the service words its version when it runs the
+// same program as the window: on Linux, one file serves both.
+func serviceVersion(string) string { return "" }

@@ -44,7 +44,6 @@ import (
 	"net"
 	"net/http"
 	"os"
-	"os/exec"
 	"os/signal"
 	"strings"
 	"syscall"
@@ -173,7 +172,7 @@ func cmdLogin(e *engine.Engine, slug, name string) error {
 	fmt.Println()
 	fmt.Println(login.URL)
 	fmt.Println()
-	_ = exec.Command("xdg-open", login.URL).Start()
+	openBrowser(login.URL)
 
 	res, err := login.Finish(ctx)
 	if err != nil {
@@ -320,6 +319,12 @@ func cmdWindow(trayOnly bool) {
 		return
 	}
 
+	// Where the window cannot draw, another start of the program takes
+	// over, or the user has been told why it does not open.
+	if !prepareGraphics() {
+		return
+	}
+
 	ln, err := listenControl(path)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, i18n.T("error: %v", err))
@@ -350,10 +355,11 @@ func cmdWindow(trayOnly bool) {
 		self = "carddav-for-proton"
 	}
 	opts := ui.Options{
-		Client:       control.NewClient(control.UnixDialer(controlSocketPath())),
-		StartCommand: self + " serve",
-		TrayOnly:     trayOnly,
-		Show:         show,
+		Client:         control.NewClient(control.UnixDialer(controlSocketPath())),
+		StartCommand:   startCommand(self),
+		ServiceVersion: serviceVersion(self),
+		TrayOnly:       trayOnly,
+		Show:           show,
 	}
 	if in, err := newInstaller(); err == nil {
 		opts.Installer = in

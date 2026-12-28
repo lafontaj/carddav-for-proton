@@ -614,6 +614,12 @@ msgstr "La papelera de esta libreta está vacía."
 msgid "The user name is in the clipboard."
 msgstr "El nombre de usuario está en el portapapeles."
 
+msgid "The window cannot open: Windows offers it no OpenGL 2.1, and the mesa folder next to the program could not be used: %v"
+msgstr "La ventana no puede abrirse: Windows no le ofrece OpenGL 2.1, y la carpeta mesa junto al programa no se pudo usar: %v"
+
+msgid "The window cannot open: Windows offers it no OpenGL 2.1, which it needs to draw itself, as happens in virtual machines and over remote desktop. The mesa folder delivered with the program provides it: put it back next to the program, then open the window again. The service does not need OpenGL and is not affected."
+msgstr "La ventana no puede abrirse: Windows no le ofrece OpenGL 2.1, que necesita para dibujarse, como ocurre en las máquinas virtuales y por escritorio remoto. La carpeta mesa entregada con el programa lo proporciona: vuelva a colocarla junto al programa y abra de nuevo la ventana. El servicio no necesita OpenGL y no se ve afectado."
+
 msgid "This program is not installed yet. Install this version puts it in place with its service; you can then add your books."
 msgstr "Este programa aún no está instalado. «Instalar esta versión» lo instala con su servicio; después podrá añadir sus libretas."
 

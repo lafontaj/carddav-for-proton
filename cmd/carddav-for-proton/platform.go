@@ -14,8 +14,9 @@ import (
 // keyring of the session (the Secret Service on Linux, the Credential
 // Manager on Windows) and the settings and cache folders Go knows for
 // the system. What differs from one system to the next is in
-// platform_<system>.go: the folder of the trash, and the socket through
-// which the window speaks to the service.
+// platform_<system>.go: the folders of the index and the trash, the
+// socket through which the window speaks to the service, the opening of
+// the browser and the command that starts the service.
 
 // keyringService groups this program's entries in the keyring.
 const keyringService = "carddav-for-proton"
@@ -44,21 +45,15 @@ func (KeyringStore) Delete(key string) error {
 }
 
 // newEngine builds the engine with the desktop keyring and the usual
-// folders; on Linux, those of the XDG conventions:
-//
-//	settings  ~/.config/carddav-for-proton/config.json
-//	index     ~/.cache/carddav-for-proton/
-//	trash     ~/.local/share/carddav-for-proton/trash/
+// folders. The settings are where Go places them for the system:
+// ~/.config/carddav-for-proton on Linux, %APPDATA%\carddav-for-proton on
+// Windows; the index and the trash are where appFolders says.
 func newEngine() (*engine.Engine, error) {
 	configDir, err := os.UserConfigDir()
 	if err != nil {
 		return nil, err
 	}
-	cacheDir, err := os.UserCacheDir()
-	if err != nil {
-		return nil, err
-	}
-	data, err := dataHome()
+	index, trash, err := appFolders()
 	if err != nil {
 		return nil, err
 	}
@@ -66,7 +61,7 @@ func newEngine() (*engine.Engine, error) {
 	return &engine.Engine{
 		ConfigPath: filepath.Join(configDir, "carddav-for-proton", "config.json"),
 		Secrets:    &engine.Secrets{Store: KeyringStore{}},
-		Trash:      &engine.FileTrash{Dir: filepath.Join(data, "carddav-for-proton", "trash")},
-		Index:      &engine.FileIndexStore{Dir: filepath.Join(cacheDir, "carddav-for-proton")},
+		Trash:      &engine.FileTrash{Dir: trash},
+		Index:      &engine.FileIndexStore{Dir: index},
 	}, nil
 }
