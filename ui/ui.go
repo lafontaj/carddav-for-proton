@@ -703,7 +703,7 @@ func (w *window) addLog(lines []control.LogLine) {
 	}
 	w.mu.Lock()
 	for _, l := range lines {
-		line := l.Time.Format("15:04:05") + "  " + l.Text
+		line := l.Time.Format("2006-01-02 15:04:05") + "  " + l.Text
 		w.logAll = append(w.logAll, line)
 		if !strings.HasPrefix(l.Text, "http ") {
 			w.logUseful = append(w.logUseful, line)
