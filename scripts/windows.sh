@@ -18,6 +18,8 @@ export GOOS=windows GOARCH=amd64 CGO_ENABLED=1 CC=x86_64-w64-mingw32-gcc
 export GOMODCACHE="$repo/.outils/mod" GOCACHE="$repo/.outils/cache" GOFLAGS=-modcacherw
 
 mkdir -p dist/windows
-go build -trimpath -ldflags "-H=windowsgui" -o dist/windows/carddav-for-proton-window.exe ./cmd/carddav-for-proton
-go build -trimpath -o dist/windows/carddav-for-proton.exe ./cmd/carddav-for-proton
+# -s -w leave out the tables of debuggers, half of the file; a crash still
+# names the function, file and line, from Go's own tables.
+go build -trimpath -ldflags "-s -w -H=windowsgui" -o dist/windows/carddav-for-proton-window.exe ./cmd/carddav-for-proton
+go build -trimpath -ldflags "-s -w" -o dist/windows/carddav-for-proton.exe ./cmd/carddav-for-proton
 (cd dist/windows && sha256sum carddav-for-proton.exe carddav-for-proton-window.exe)

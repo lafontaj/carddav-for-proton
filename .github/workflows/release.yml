@@ -85,7 +85,7 @@ jobs:
       - name: Build
         run: |
           mkdir dist
-          go build -trimpath -o "dist/$LINUX_ASSET" ./cmd/carddav-for-proton
+          go build -trimpath -ldflags "-s -w" -o "dist/$LINUX_ASSET" ./cmd/carddav-for-proton
           "dist/$LINUX_ASSET" version
           (cd dist && sha256sum "$LINUX_ASSET" > "$LINUX_ASSET.sha256")
 
