@@ -268,19 +268,27 @@ func (e *Engine) newManager() *proton.Manager {
 	}
 	return proton.New(
 		proton.WithAppVersion(AppVersion),
-		proton.WithTransport(transport),
+		proton.WithTransport(refusalTransport{next: transport}),
 		proton.WithLogger(apiLogger{e}),
 	)
 }
 
 // apiLogger puts the notes of the Proton client in the service's journal.
+// A refused access token is left out: the book's notes say it, with the
+// book's name (authnotes.go). Outside the service, a client that is not
+// a book's (signing in, listing, signing out) returns the refusal to
+// whoever called it.
 type apiLogger struct{ e *Engine }
 
-func (l apiLogger) Errorf(format string, v ...any) {
-	l.e.logf("%s", i18n.T("Proton client: %s", strings.TrimSpace(fmt.Sprintf(format, v...))))
-}
-func (l apiLogger) Warnf(format string, v ...any) {
-	l.e.logf("%s", i18n.T("Proton client: %s", strings.TrimSpace(fmt.Sprintf(format, v...))))
+func (l apiLogger) Errorf(format string, v ...any) { l.note(format, v...) }
+func (l apiLogger) Warnf(format string, v ...any)  { l.note(format, v...) }
+
+func (l apiLogger) note(format string, v ...any) {
+	line := strings.TrimSpace(fmt.Sprintf(format, v...))
+	if refusedToken(line) {
+		return
+	}
+	l.e.logf("%s", i18n.T("Proton client: %s", line))
 }
 func (l apiLogger) Debugf(string, ...any) {}
 

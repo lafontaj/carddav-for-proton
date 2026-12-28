@@ -521,7 +521,10 @@ func (e *Engine) resumeProton(ctx context.Context, m *proton.Manager, slug strin
 		e.logf("%s", i18n.T("book %s: could not store the renewed session: %v", slug, err))
 	}
 
+	notes := newAuthNotes(slug, e.logf)
+	markRequests(c, notes)
 	c.AddAuthHandler(func(a proton.Auth) {
+		notes.renewed()
 		lb.mu.Lock()
 		lb.uid = a.UID
 		lb.mu.Unlock()

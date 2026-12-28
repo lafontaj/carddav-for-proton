@@ -699,6 +699,9 @@ msgid_plural "book %s: %d copies older than %d days removed from the trash"
 msgstr[0] "Adressbuch %s: %d Kopie älter als %d Tage aus dem Papierkorb entfernt"
 msgstr[1] "Adressbuch %s: %d Kopien älter als %d Tage aus dem Papierkorb entfernt"
 
+msgid "book %s: Proton refuses the access token; the session is not renewed (since %s)"
+msgstr "Adressbuch %s: Proton lehnt das Zugriffstoken ab; die Sitzung wird nicht erneuert (seit %s)"
+
 msgid "book %s: Proton revoked the session; run: carddav-for-proton login %s"
 msgstr "Adressbuch %s: Proton hat die Sitzung widerrufen; führen Sie aus: carddav-for-proton login %s"
 
@@ -755,6 +758,9 @@ msgstr "Adressbuch %s: jetzt schreibgeschützt"
 
 msgid "book %s: now writable"
 msgstr "Adressbuch %s: jetzt beschreibbar"
+
+msgid "book %s: session renewed"
+msgstr "Adressbuch %s: Sitzung erneuert"
 
 msgid "book %s: session resumed, read-only"
 msgstr "Adressbuch %s: Sitzung wieder aufgenommen, schreibgeschützt"

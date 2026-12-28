@@ -667,6 +667,9 @@ msgid_plural "book %s: %d copies older than %d days removed from the trash"
 msgstr[0] ""
 msgstr[1] ""
 
+msgid "book %s: Proton refuses the access token; the session is not renewed (since %s)"
+msgstr ""
+
 msgid "book %s: Proton revoked the session; run: carddav-for-proton login %s"
 msgstr ""
 
@@ -722,6 +725,9 @@ msgid "book %s: now read-only"
 msgstr ""
 
 msgid "book %s: now writable"
+msgstr ""
+
+msgid "book %s: session renewed"
 msgstr ""
 
 msgid "book %s: session resumed, read-only"

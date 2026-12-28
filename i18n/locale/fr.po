@@ -698,6 +698,9 @@ msgid_plural "book %s: %d copies older than %d days removed from the trash"
 msgstr[0] "carnet %s : %d copie de plus de %d jours retirée de la corbeille"
 msgstr[1] "carnet %s : %d copies de plus de %d jours retirées de la corbeille"
 
+msgid "book %s: Proton refuses the access token; the session is not renewed (since %s)"
+msgstr "carnet %s : Proton refuse le jeton d'accès; la session n'est pas renouvelée (depuis %s)"
+
 msgid "book %s: Proton revoked the session; run: carddav-for-proton login %s"
 msgstr "carnet %s : Proton a révoqué la session; lancez : carddav-for-proton login %s"
 
@@ -754,6 +757,9 @@ msgstr "carnet %s : maintenant en lecture seule"
 
 msgid "book %s: now writable"
 msgstr "carnet %s : maintenant modifiable"
+
+msgid "book %s: session renewed"
+msgstr "carnet %s : session renouvelée"
 
 msgid "book %s: session resumed, read-only"
 msgstr "carnet %s : session reprise, lecture seule"
