@@ -21,7 +21,7 @@ import (
 )
 
 // Number is the version of the program.
-const Number = "0.3.2"
+const Number = "0.3.3"
 
 // Build describes how the program was built.
 type Build struct {
