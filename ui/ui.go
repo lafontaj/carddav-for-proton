@@ -61,9 +61,9 @@ type Options struct {
 	// Installer puts the program in place; nil hides the Settings tab.
 	Installer Installer
 	// ServiceVersion is how the service words its version when it runs
-	// the same code as this window. Empty means this window's own: on
-	// Linux one file serves both, while on Windows the service runs the
-	// console program, a file of its own with its own fingerprint.
+	// the same code as this window from another file: on Windows, the
+	// console program next to it, which has its own fingerprint. Empty
+	// where one file serves both, as on Linux.
 	ServiceVersion string
 	// Shots, when set, runs once the window shows: the program that
 	// takes the screenshots of the documentation drives the window with
@@ -620,11 +620,10 @@ func (w *window) showVersions() {
 	w.versionsTxt.SetText(strings.Join(lines, "\n"))
 
 	var warns []string
-	sameAsService := mine
-	if w.opts.ServiceVersion != "" {
-		sameAsService = w.opts.ServiceVersion
-	}
-	serviceOther := w.serviceVer != "" && w.serviceVer != sameAsService
+	// The service may run this window's own file, or, on Windows, the
+	// console program next to it: both are the same code.
+	serviceOther := w.serviceVer != "" && w.serviceVer != mine &&
+		(w.opts.ServiceVersion == "" || w.serviceVer != w.opts.ServiceVersion)
 	installedOther := w.haveInstall && w.installed.ProgramInstalled && !w.installed.ProgramCurrent
 	if serviceOther {
 		warns = append(warns, i18n.T("The service runs another version than this window."))

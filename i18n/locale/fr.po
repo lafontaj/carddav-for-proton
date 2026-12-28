@@ -202,6 +202,9 @@ msgstr "Vider la corbeille"
 msgid "Empty the trash…"
 msgstr "Vider la corbeille…"
 
+msgid "Entry in the Start menu"
+msgstr "Entrée dans le menu Démarrer"
+
 msgid "Entry in the menu (Internet)"
 msgstr "Entrée dans le menu (Internet)"
 
@@ -436,6 +439,9 @@ msgstr "Redémarrer le service"
 
 msgid "Run the service in the background, started by systemd"
 msgstr "Faire tourner le service en arrière-plan, lancé par systemd"
+
+msgid "Run the service in the background, started when you sign in"
+msgstr "Faire tourner le service en arrière-plan, lancé à l’ouverture de votre session"
 
 msgid "Served: %d contact."
 msgid_plural "Served: %d contacts."
@@ -890,6 +896,12 @@ msgstr "l’adresse d’écoute devient %s; redémarrez le service pour qu’ell
 
 msgid "the local password was changed; give the new one to each book in Thunderbird"
 msgstr "le mot de passe local a été changé; donnez le nouveau à chaque carnet dans Thunderbird"
+
+msgid "the service did not answer after starting"
+msgstr "le service n’a pas répondu après son démarrage"
+
+msgid "the service did not stop"
+msgstr "le service ne s’est pas arrêté"
 
 msgid "the service is not installed: tick it in the Settings tab"
 msgstr "le service n’est pas installé : cochez-le dans l’onglet Réglages"

@@ -203,6 +203,9 @@ msgstr "Vaciar la papelera"
 msgid "Empty the trash…"
 msgstr "Vaciar la papelera…"
 
+msgid "Entry in the Start menu"
+msgstr "Entrada en el menú Inicio"
+
 msgid "Entry in the menu (Internet)"
 msgstr "Entrada en el menú (Internet)"
 
@@ -437,6 +440,9 @@ msgstr "Reiniciar el servicio"
 
 msgid "Run the service in the background, started by systemd"
 msgstr "Ejecutar el servicio en segundo plano, iniciado por systemd"
+
+msgid "Run the service in the background, started when you sign in"
+msgstr "Ejecutar el servicio en segundo plano, iniciado al abrir su sesión"
 
 msgid "Served: %d contact."
 msgid_plural "Served: %d contacts."
@@ -891,6 +897,12 @@ msgstr "la dirección de escucha pasa a ser %s; reinicie el servicio para que se
 
 msgid "the local password was changed; give the new one to each book in Thunderbird"
 msgstr "la contraseña local se cambió; dé la nueva a cada libreta en Thunderbird"
+
+msgid "the service did not answer after starting"
+msgstr "el servicio no respondió tras iniciarse"
+
+msgid "the service did not stop"
+msgstr "el servicio no se detuvo"
 
 msgid "the service is not installed: tick it in the Settings tab"
 msgstr "el servicio no está instalado: márquelo en la pestaña Ajustes"

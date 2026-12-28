@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"net"
+	"runtime"
 	"strconv"
 	"strings"
 	"time"
@@ -87,7 +88,13 @@ func newInstallTab(w *window, in Installer) *installTab {
 	t.program.Wrapping = fyne.TextWrapWord
 	t.installBtn = widget.NewButton(i18n.T("Install this version"), t.installProgram)
 
-	t.service = widget.NewCheck(i18n.T("Run the service in the background, started by systemd"), func(on bool) {
+	serviceLabel := i18n.T("Run the service in the background, started by systemd")
+	menuLabel := i18n.T("Entry in the menu (Internet)")
+	if runtime.GOOS == "windows" {
+		serviceLabel = i18n.T("Run the service in the background, started when you sign in")
+		menuLabel = i18n.T("Entry in the Start menu")
+	}
+	t.service = widget.NewCheck(serviceLabel, func(on bool) {
 		t.change(on, in.SetService)
 	})
 	t.linger = widget.NewLabel("")
@@ -100,7 +107,7 @@ func newInstallTab(w *window, in Installer) *installTab {
 	t.autostart = widget.NewCheck(i18n.T("Show the icon in the system tray when the session opens"), func(on bool) {
 		t.change(on, in.SetAutostart)
 	})
-	t.menu = widget.NewCheck(i18n.T("Entry in the menu (Internet)"), func(on bool) {
+	t.menu = widget.NewCheck(menuLabel, func(on bool) {
 		t.change(on, in.SetMenu)
 	})
 	t.desktop = widget.NewCheck(i18n.T("Shortcut on the desktop"), func(on bool) {
@@ -180,6 +187,11 @@ func (t *installTab) chooseLanguage(string) {
 func (t *installTab) content() fyne.CanvasObject {
 	lingerHelp := widget.NewLabel(i18n.T("Linger lets systemd start the service when the computer starts, before you sign in; the service then waits for your keyring. Turning it on needs the administrator password, in a terminal:"))
 	lingerHelp.Wrapping = fyne.TextWrapWord
+	// Linger belongs to systemd: Windows has nothing like it.
+	lingerBox := container.NewVBox(t.linger, lingerHelp, container.NewBorder(nil, nil, nil, t.lingerCopy, t.lingerCmd))
+	if runtime.GOOS == "windows" {
+		lingerBox.Hide()
+	}
 	portHelp := widget.NewLabel(i18n.T("Each account of this computer needs its own port. The new port applies when the service restarts; Thunderbird's books must then be given the new location."))
 	portHelp.Wrapping = fyne.TextWrapWord
 
@@ -193,9 +205,7 @@ func (t *installTab) content() fyne.CanvasObject {
 		widget.NewSeparator(),
 		widget.NewLabelWithStyle(i18n.T("Service"), fyne.TextAlignLeading, fyne.TextStyle{Bold: true}),
 		t.service,
-		t.linger,
-		lingerHelp,
-		container.NewBorder(nil, nil, nil, t.lingerCopy, t.lingerCmd),
+		lingerBox,
 		widget.NewSeparator(),
 		widget.NewLabelWithStyle(i18n.T("Session and desktop"), fyne.TextAlignLeading, fyne.TextStyle{Bold: true}),
 		t.autostart,

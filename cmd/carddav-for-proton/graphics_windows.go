@@ -2,10 +2,12 @@ package main
 
 import (
 	"errors"
+	"fmt"
 	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"time"
 	"unsafe"
 
 	"golang.org/x/sys/windows"
@@ -106,8 +108,11 @@ func placeTwin(self, twin string) error {
 		if os.SameFile(a, b) || (b.Size() == a.Size() && b.ModTime().Equal(a.ModTime())) {
 			return nil
 		}
+		// A twin that runs cannot be removed, but can be set aside.
 		if err := os.Remove(twin); err != nil {
-			return err
+			if err := os.Rename(twin, fmt.Sprintf("%s.%d.old", twin, time.Now().UnixNano())); err != nil {
+				return err
+			}
 		}
 	}
 	if err := os.Link(self, twin); err == nil {

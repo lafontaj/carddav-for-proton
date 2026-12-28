@@ -203,6 +203,9 @@ msgstr "Svuota il cestino"
 msgid "Empty the trash…"
 msgstr "Svuota il cestino…"
 
+msgid "Entry in the Start menu"
+msgstr "Voce nel menu Start"
+
 msgid "Entry in the menu (Internet)"
 msgstr "Voce nel menu (Internet)"
 
@@ -437,6 +440,9 @@ msgstr "Riavvia il servizio"
 
 msgid "Run the service in the background, started by systemd"
 msgstr "Eseguire il servizio in background, avviato da systemd"
+
+msgid "Run the service in the background, started when you sign in"
+msgstr "Eseguire il servizio in background, avviato all’accesso"
 
 msgid "Served: %d contact."
 msgid_plural "Served: %d contacts."
@@ -891,6 +897,12 @@ msgstr "l'indirizzo di ascolto diventa %s; riavviate il servizio perché si appl
 
 msgid "the local password was changed; give the new one to each book in Thunderbird"
 msgstr "la password locale è stata cambiata; date la nuova a ogni rubrica in Thunderbird"
+
+msgid "the service did not answer after starting"
+msgstr "il servizio non ha risposto dopo l’avvio"
+
+msgid "the service did not stop"
+msgstr "il servizio non si è fermato"
 
 msgid "the service is not installed: tick it in the Settings tab"
 msgstr "il servizio non è installato: selezionatelo nella scheda Impostazioni"

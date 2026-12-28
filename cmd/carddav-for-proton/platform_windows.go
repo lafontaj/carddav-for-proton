@@ -100,9 +100,9 @@ func startCommand(self string) string {
 	return `"` + filepath.Join(programDir(self), cliName) + `" serve`
 }
 
-// serviceVersion is how the service words its version when it runs the
-// same code as the window: the service runs the console program, a file
-// of its own, whose fingerprint differs from the window's.
+// serviceVersion is how the service words its version when the console
+// program next to the window runs it, as when started by hand in a
+// terminal; installed, the service runs the window's own file.
 func serviceVersion(self string) string {
 	return version.Describe(version.ReadBuild(), version.FileFingerprint(filepath.Join(programDir(self), cliName)))
 }

@@ -194,6 +194,9 @@ msgstr ""
 msgid "Empty the trash…"
 msgstr ""
 
+msgid "Entry in the Start menu"
+msgstr ""
+
 msgid "Entry in the menu (Internet)"
 msgstr ""
 
@@ -422,6 +425,9 @@ msgid "Restart the service"
 msgstr ""
 
 msgid "Run the service in the background, started by systemd"
+msgstr ""
+
+msgid "Run the service in the background, started when you sign in"
 msgstr ""
 
 msgid "Served: %d contact."
@@ -858,6 +864,12 @@ msgid "the listening address changed to %s; restart the service for it to take e
 msgstr ""
 
 msgid "the local password was changed; give the new one to each book in Thunderbird"
+msgstr ""
+
+msgid "the service did not answer after starting"
+msgstr ""
+
+msgid "the service did not stop"
 msgstr ""
 
 msgid "the service is not installed: tick it in the Settings tab"

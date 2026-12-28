@@ -203,6 +203,9 @@ msgstr "Papierkorb leeren"
 msgid "Empty the trash…"
 msgstr "Papierkorb leeren…"
 
+msgid "Entry in the Start menu"
+msgstr "Eintrag im Startmenü"
+
 msgid "Entry in the menu (Internet)"
 msgstr "Eintrag im Menü (Internet)"
 
@@ -437,6 +440,9 @@ msgstr "Dienst neu starten"
 
 msgid "Run the service in the background, started by systemd"
 msgstr "Den Dienst im Hintergrund laufen lassen, gestartet von systemd"
+
+msgid "Run the service in the background, started when you sign in"
+msgstr "Den Dienst im Hintergrund laufen lassen, gestartet bei der Anmeldung"
 
 msgid "Served: %d contact."
 msgid_plural "Served: %d contacts."
@@ -891,6 +897,12 @@ msgstr "die Abhöradresse ist jetzt %s; starten Sie den Dienst neu, damit sie gi
 
 msgid "the local password was changed; give the new one to each book in Thunderbird"
 msgstr "das lokale Passwort wurde geändert; geben Sie das neue jedem Adressbuch in Thunderbird"
+
+msgid "the service did not answer after starting"
+msgstr "der Dienst hat nach dem Start nicht geantwortet"
+
+msgid "the service did not stop"
+msgstr "der Dienst wurde nicht beendet"
 
 msgid "the service is not installed: tick it in the Settings tab"
 msgstr "der Dienst ist nicht installiert: aktivieren Sie ihn im Reiter Einstellungen"
