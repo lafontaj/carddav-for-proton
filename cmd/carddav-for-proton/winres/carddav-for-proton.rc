@@ -1,0 +1,36 @@
+// What Windows reads in the programs: their icon, their description and
+// version in the file's properties, and the manifest. scripts/windows.sh
+// and the release turn it into a .syso file that Go links into both
+// programs. version.h, written by scripts/windows.sh from
+// version/version.go, gives VER_NUMBER and VER_STRING.
+
+#include <winver.h>
+#include "version.h"
+
+1 ICON "carddav-for-proton.ico"
+1 24 "carddav-for-proton.manifest"
+
+VS_VERSION_INFO VERSIONINFO
+FILEVERSION     VER_NUMBER
+PRODUCTVERSION  VER_NUMBER
+FILEOS          VOS_NT_WINDOWS32
+FILETYPE        VFT_APP
+BEGIN
+  BLOCK "StringFileInfo"
+  BEGIN
+    BLOCK "040904B0"
+    BEGIN
+      VALUE "CompanyName",      "CapitaineFlamQuebec"
+      VALUE "FileDescription",  "Proton contacts for Thunderbird"
+      VALUE "FileVersion",      VER_STRING
+      VALUE "InternalName",     "carddav-for-proton"
+      VALUE "LegalCopyright",   "MIT License"
+      VALUE "ProductName",      "carddav-for-proton"
+      VALUE "ProductVersion",   VER_STRING
+    END
+  END
+  BLOCK "VarFileInfo"
+  BEGIN
+    VALUE "Translation", 0x0409, 1200
+  END
+END

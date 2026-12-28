@@ -4,6 +4,9 @@ notes/
 # Build output
 /bin/
 /dist/
+# Windows resources, made by scripts/windows.sh from cmd/carddav-for-proton/winres
+/cmd/carddav-for-proton/rsrc_windows_amd64.syso
+/cmd/carddav-for-proton/winres/version.h
 
 # Editor and OS clutter
 *.swp

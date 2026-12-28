@@ -1,7 +1,8 @@
 name: Release
 
-# Builds the Linux program and the Android application, and publishes both
-# on the release of the tag, each with its SHA-256, and the licence.
+# Builds the Linux program, the Windows program and the Android
+# application, and publishes them on the release of the tag, each with its
+# SHA-256, and the licence.
 # Started by pushing a tag v<version>; the version must be the one written
 # in version/version.go, and every test must pass: otherwise nothing is
 # published. A version with a suffix, such as 0.2.0-rc1, is published as a
@@ -14,7 +15,9 @@ name: Release
 #
 # The Linux build runs on Ubuntu 22.04 so that the program also runs on the
 # distributions of that generation (Linux Mint 21, Ubuntu 22.04) and on
-# every later one. The application is signed with the release key, which
+# every later one. The Windows program is built there too, with MinGW-w64,
+# as on the author's computer; its tests run on Windows, where the paths
+# and sockets are Windows' own. The application is signed with the release key, which
 # lives only in the repository's secrets ANDROID_KEYSTORE_BASE64 and
 # ANDROID_KEYSTORE_PASSWORD.
 
@@ -29,6 +32,13 @@ permissions:
 env:
   GO_VERSION: "1.27.5"
   LINUX_ASSET: carddav-for-proton-linux-x64
+  WINDOWS_ASSET: carddav-for-proton-windows-x64.zip
+  # Mesa draws the window in software where Windows offers no OpenGL 2.1;
+  # the archive is checked against the SHA-256 of the one tried.
+  MESA_VERSION: "26.3.3"
+  MESA_SHA256: 13e1eac06eae95235d9fc539479e76249aae620073db2a9f3724c25a4d92f48c
+  # The licence of LLVM, which Mesa's software renderer contains.
+  LLVM_LICENSE_TAG: llvmorg-20.1.0
   ANDROID_ASSET: carddav-for-proton-android.apk
   NDK_VERSION: "30.0.16248370"
   GRADLE_VERSION: "9.9.3"
@@ -93,6 +103,92 @@ jobs:
         with:
           name: linux
           path: dist/
+
+  windows-tests:
+    needs: version
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-go@v6
+        with:
+          go-version: ${{ env.GO_VERSION }}
+          cache-dependency-path: |
+            go.mod
+            go.sum
+
+      - name: Tests on Windows
+        shell: bash
+        run: |
+          gcc --version | head -1
+          go vet ./...
+          go test -trimpath ./...
+
+  windows:
+    needs: version
+    runs-on: ubuntu-22.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: MinGW-w64 and 7-Zip
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y gcc-mingw-w64-x86-64 p7zip-full zip
+
+      # The list names scripts/windows.sh too, so that this job's cache
+      # has a name of its own, apart from the Linux job's.
+      - uses: actions/setup-go@v6
+        with:
+          go-version: ${{ env.GO_VERSION }}
+          cache-dependency-path: |
+            go.mod
+            go.sum
+            scripts/windows.sh
+
+      - name: Build
+        run: scripts/windows.sh
+
+      - name: Mesa and its licences
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/mesa.7z" \
+            "https://github.com/pal1000/mesa-dist-win/releases/download/$MESA_VERSION/mesa3d-$MESA_VERSION-release-msvc.7z"
+          echo "$MESA_SHA256  $RUNNER_TEMP/mesa.7z" | sha256sum -c
+          mkdir -p dist/windows/mesa
+          7z e "$RUNNER_TEMP/mesa.7z" -odist/windows/mesa x64/opengl32.dll x64/libgallium_wgl.dll
+          test -f dist/windows/mesa/opengl32.dll
+          test -f dist/windows/mesa/libgallium_wgl.dll
+          {
+            echo "The two files of this folder come from mesa-dist-win $MESA_VERSION"
+            echo "(https://github.com/pal1000/mesa-dist-win), a build of Mesa for Windows"
+            echo "(https://mesa3d.org). The window loads them only where Windows offers no"
+            echo "OpenGL 2.1, as in virtual machines and over remote desktop."
+            echo
+            echo "Mesa's licence follows, then the licence of LLVM, which Mesa's software"
+            echo "renderer contains."
+            echo
+            echo "==================================================================== Mesa"
+            curl -fsSL "https://gitlab.freedesktop.org/mesa/mesa/-/raw/mesa-$MESA_VERSION/docs/license.rst"
+            echo
+            echo "==================================================================== LLVM"
+            curl -fsSL "https://raw.githubusercontent.com/llvm/llvm-project/$LLVM_LICENSE_TAG/llvm/LICENSE.TXT"
+          } > dist/windows/mesa/LICENSES.txt
+
+      - name: Zip
+        run: |
+          mkdir -p "$RUNNER_TEMP/zip/carddav-for-proton"
+          cp -r dist/windows/carddav-for-proton.exe dist/windows/carddav-for-proton-window.exe \
+            dist/windows/mesa LICENSE "$RUNNER_TEMP/zip/carddav-for-proton/"
+          mkdir -p dist/out
+          (cd "$RUNNER_TEMP/zip" && zip -9 -r "$GITHUB_WORKSPACE/dist/out/$WINDOWS_ASSET" carddav-for-proton)
+          (cd dist/out && sha256sum "$WINDOWS_ASSET" > "$WINDOWS_ASSET.sha256")
+          unzip -l "dist/out/$WINDOWS_ASSET"
+
+      - uses: actions/upload-artifact@v6
+        with:
+          name: windows
+          path: dist/out/
 
   android:
     needs: version
@@ -160,7 +256,7 @@ jobs:
 
   publish:
     if: github.ref_type == 'tag'
-    needs: [version, linux, android]
+    needs: [version, linux, windows-tests, windows, android]
     runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@v5
@@ -183,6 +279,8 @@ jobs:
             --notes "carddav-for-proton $version, built by this workflow from the sources of this tag.
 
           **Linux (x86-64):** download \`$LINUX_ASSET\`, check it with \`sha256sum -c $LINUX_ASSET.sha256\`, make it executable and run it, then click *Install this version* in its Settings tab.
+
+          **Windows 10 or 11 (x64):** download \`$WINDOWS_ASSET\`, check it, unzip it, open \`carddav-for-proton-window.exe\` and click *Install this version*. The programs are not signed yet: Windows SmartScreen may warn about an unknown publisher; *More info*, then *Run anyway*.
 
           **Android 8 or later (arm64):** download \`$ANDROID_ASSET\` on the phone and open it. Its signing certificate has the SHA-256 fingerprint \`56:6C:F0:33:4C:87:29:91:DC:31:09:1A:77:73:B0:E5:CE:61:16:83:2D:1D:59:4C:E0:D8:19:22:A5:A8:70:7D\`.
 
