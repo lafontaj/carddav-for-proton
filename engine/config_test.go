@@ -35,9 +35,7 @@ func TestSettingsRoundTripAndPermissions(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if info.Mode().Perm() != 0o600 {
-		t.Errorf("settings mode = %v, want 0600", info.Mode().Perm())
-	}
+	wantMode(t, "settings", info, 0o600)
 
 	got, err := LoadConfig(path)
 	if err != nil {
@@ -163,9 +161,7 @@ func TestIndexStoreRoundTrip(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if info.Mode().Perm() != 0o600 {
-		t.Errorf("index mode = %v, want 0600", info.Mode().Perm())
-	}
+	wantMode(t, "index", info, 0o600)
 
 	got, err = s.Load("personal")
 	if err != nil || got["id-1"] != want["id-1"] {

@@ -34,13 +34,9 @@ func TestTrashKeepsAReadableCopy(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if info.Mode().Perm() != 0o600 {
-		t.Errorf("copy mode %v, want 0600", info.Mode().Perm())
-	}
+	wantMode(t, "copy", info, 0o600)
 	dirInfo, _ := os.Stat(filepath.Dir(path))
-	if dirInfo.Mode().Perm() != 0o700 {
-		t.Errorf("trash folder mode %v, want 0700", dirInfo.Mode().Perm())
-	}
+	wantMode(t, "trash folder", dirInfo, 0o700)
 
 	data, _ := os.ReadFile(path)
 	if !strings.Contains(string(data), "TEL:+1 555 0100") || !strings.Contains(string(data), "UID:uid-Ada Example / Test") {

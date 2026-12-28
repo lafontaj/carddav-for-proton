@@ -1,0 +1,4 @@
+# Every text file ends its lines with LF, on Windows too: the catalogs and
+# the translation template are compared byte for byte, and git on Windows
+# turns LF into CRLF by default.
+* text=auto eol=lf
