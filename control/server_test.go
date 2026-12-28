@@ -316,3 +316,26 @@ func TestChangePasswordThroughTheChannel(t *testing.T) {
 		t.Fatal("password not changed")
 	}
 }
+
+func TestStopWhereTheWindowMayStopTheService(t *testing.T) {
+	f := newFixture(t)
+	ctx := context.Background()
+
+	// Without a way to stop, as under systemd, the request is refused.
+	err := f.client.Stop(ctx)
+	var re *RequestError
+	if !errors.As(err, &re) || re.Status != http.StatusNotImplemented {
+		t.Fatalf("stop without OnStop: %v", err)
+	}
+
+	stopped := make(chan struct{})
+	f.server.OnStop(func() { close(stopped) })
+	if err := f.client.Stop(ctx); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case <-stopped:
+	case <-time.After(5 * time.Second):
+		t.Fatal("the service was not told to stop")
+	}
+}

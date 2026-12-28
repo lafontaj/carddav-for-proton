@@ -97,6 +97,11 @@ func (c *Client) Status(ctx context.Context) (*Status, error) {
 	return &s, c.do(ctx, http.MethodGet, "/v1/status", nil, &s)
 }
 
+// Stop asks the service to stop. It answers before stopping.
+func (c *Client) Stop(ctx context.Context) error {
+	return c.do(ctx, http.MethodPost, "/v1/stop", nil, nil)
+}
+
 // Thunderbird returns what to enter in Thunderbird.
 func (c *Client) Thunderbird(ctx context.Context) (*Thunderbird, error) {
 	var t Thunderbird

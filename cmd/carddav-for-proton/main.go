@@ -293,12 +293,17 @@ func cmdServe(e *engine.Engine) error {
 		logs.Printf(format, args...)
 	}
 
-	ctl := &http.Server{Handler: control.NewServer(e, logs).Handler(), ReadHeaderTimeout: 10 * time.Second}
+	signals, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	// The window may stop the service too, where no system does.
+	ctx, cancel := context.WithCancel(signals)
+	defer cancel()
+
+	srv := control.NewServer(e, logs)
+	srv.OnStop(cancel)
+	ctl := &http.Server{Handler: srv.Handler(), ReadHeaderTimeout: 10 * time.Second}
 	go func() { _ = ctl.Serve(ln) }()
 	defer ctl.Close()
-
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-	defer stop()
 
 	err = e.Serve(ctx)
 	if errors.Is(err, context.Canceled) {

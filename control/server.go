@@ -47,7 +47,15 @@ type Server struct {
 
 	mu     sync.Mutex
 	logins map[string]*loginState
+
+	// stop ends the service when the window asks; nil where something
+	// else stops it.
+	stop func()
 }
+
+// OnStop lets the window stop the service, by calling stop. On Linux
+// systemd stops the service; on Windows nothing else can.
+func (s *Server) OnStop(stop func()) { s.stop = stop }
 
 // NewServer serves the operations of e; log holds the service's notes.
 func NewServer(e *engine.Engine, log *LogBuffer) *Server {
@@ -66,6 +74,7 @@ func NewServer(e *engine.Engine, log *LogBuffer) *Server {
 func (s *Server) Handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /v1/status", s.status)
+	mux.HandleFunc("POST /v1/stop", s.stopService)
 	mux.HandleFunc("GET /v1/thunderbird", s.thunderbird)
 	mux.HandleFunc("POST /v1/password", s.changePassword)
 	mux.HandleFunc("PUT /v1/listen", s.setListen)
@@ -117,6 +126,16 @@ func readJSON(w http.ResponseWriter, r *http.Request, v any) bool {
 		return false
 	}
 	return true
+}
+
+// stopService answers, then stops the service.
+func (s *Server) stopService(w http.ResponseWriter, _ *http.Request) {
+	if s.stop == nil {
+		writeJSON(w, http.StatusNotImplemented, errorBody{Error: "the service is stopped by the system"})
+		return
+	}
+	writeJSON(w, http.StatusAccepted, struct{}{})
+	go s.stop()
 }
 
 func (s *Server) status(w http.ResponseWriter, _ *http.Request) {
