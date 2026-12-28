@@ -68,8 +68,9 @@ func Known(code string) bool {
 }
 
 // SessionLanguage returns the language of the session, read as gettext
-// does from LANGUAGE, LC_ALL, LC_MESSAGES then LANG; English when the
-// session's language is not one of the program's.
+// does from LANGUAGE, LC_ALL, LC_MESSAGES then LANG; when none of them is
+// set, from the system's settings (on Windows, where they are never set);
+// English when the session's language is not one of the program's.
 func SessionLanguage() string {
 	for _, name := range []string{"LANGUAGE", "LC_ALL", "LC_MESSAGES", "LANG"} {
 		v := os.Getenv(name)
@@ -94,7 +95,7 @@ func SessionLanguage() string {
 			return "en"
 		}
 	}
-	return "en"
+	return systemLanguage()
 }
 
 // SetLanguage speaks code, or the language of the session for Auto or an
