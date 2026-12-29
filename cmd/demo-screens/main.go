@@ -301,10 +301,11 @@ func (installer) State() ui.InstallState {
 	}
 }
 
-func (installer) InstallProgram() error   { return nil }
-func (installer) SetService(bool) error   { return nil }
-func (installer) StartService() error     { return nil }
-func (installer) RestartService() error   { return nil }
-func (installer) SetAutostart(bool) error { return nil }
-func (installer) SetMenu(bool) error      { return nil }
-func (installer) SetDesktop(bool) error   { return nil }
+func (installer) InstallProgram() error            { return nil }
+func (installer) SetService(bool) error            { return nil }
+func (installer) StartService() error              { return nil }
+func (installer) RestartService() error            { return nil }
+func (installer) SetAutostart(bool) error          { return nil }
+func (installer) SetMenu(bool) error               { return nil }
+func (installer) SetDesktop(bool) error            { return nil }
+func (installer) Uninstall(bool) ([]string, error) { return nil, nil }

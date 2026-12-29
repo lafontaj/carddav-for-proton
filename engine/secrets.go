@@ -113,6 +113,12 @@ func (s *Secrets) DeleteSession(slug string) error {
 	return s.Store.Delete(sessionKey(slug))
 }
 
+// DeleteLocalPassword forgets the password Thunderbird uses; a new one
+// is made when it is next asked for.
+func (s *Secrets) DeleteLocalPassword() error {
+	return s.Store.Delete(localPasswordKey)
+}
+
 // LocalPassword returns the password Thunderbird uses, creating it the
 // first time.
 func (s *Secrets) LocalPassword() (string, error) {

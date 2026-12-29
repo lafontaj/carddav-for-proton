@@ -78,6 +78,9 @@ msgstr "Aggiungi una rubrica…"
 msgid "Address copied. Waiting for the sign-in…"
 msgstr "Indirizzo copiato. In attesa dell'accesso…"
 
+msgid "Also remove my data: Proton sessions, settings, index and trash"
+msgstr "Rimuovere anche i miei dati: sessioni Proton, impostazioni, indice e cestino"
+
 msgid "Apply"
 msgstr "Applica"
 
@@ -311,8 +314,14 @@ msgstr "Non riavviato"
 msgid "Not served: %s"
 msgstr "Non servita: %s"
 
+msgid "Not uninstalled"
+msgstr "Non disinstallato"
+
 msgid "Nothing selected"
 msgstr "Nessuna selezione"
+
+msgid "Nothing was changed."
+msgstr "Non è stato modificato nulla."
 
 msgid "Open in the default browser"
 msgstr "Apri nel browser predefinito"
@@ -394,6 +403,9 @@ msgstr "Rimuovi copie"
 msgid "Remove copies automatically after"
 msgstr "Rimuovi le copie automaticamente dopo"
 
+msgid "Remove my data and uninstall"
+msgstr "Rimuovere i miei dati e disinstallare"
+
 msgid "Remove older copies"
 msgstr "Rimuovi le copie vecchie"
 
@@ -412,6 +424,9 @@ msgstr "Rimuovi le copie più vecchie di"
 
 msgid "Remove the selected copies…"
 msgstr "Rimuovi le copie selezionate…"
+
+msgid "Remove your data?"
+msgstr "Rimuovere i vostri dati?"
 
 msgid "Removed: %s"
 msgstr "Rimossa: %s"
@@ -570,6 +585,12 @@ msgstr "La password protegge le vostre rubriche solo dagli altri account di ques
 msgid "The program is installed in %s."
 msgstr "Il programma è installato in %s."
 
+msgid "The program is uninstalled."
+msgstr "Il programma è disinstallato."
+
+msgid "The program is uninstalled. It closes when you close this message."
+msgstr "Il programma è disinstallato. Si chiuderà alla chiusura di questo messaggio."
+
 msgid "The service does not answer as expected: %v"
 msgstr "Il servizio non risponde come previsto: %v"
 
@@ -629,6 +650,9 @@ msgstr "La finestra non può aprirsi: Windows non le offre OpenGL 2.1, di cui ha
 msgid "This program is not installed yet. Install this version puts it in place with its service; you can then add your books."
 msgstr "Questo programma non è ancora installato. «Installa questa versione» lo installa con il suo servizio; potrete poi aggiungere le vostre rubriche."
 
+msgid "This signs every book out at Proton and removes, on this computer, the program's settings, the index and the trash: the copies of deleted contacts kept in the trash are lost. The contacts themselves stay at Proton, untouched."
+msgstr "Questo disconnette ogni rubrica da Proton e rimuove, su questo computer, le impostazioni del programma, l’indice e il cestino: le copie dei contatti eliminati conservate nel cestino vanno perse. I contatti stessi restano su Proton, intatti."
+
 msgid "This window: %s"
 msgstr "Questa finestra: %s"
 
@@ -677,6 +701,21 @@ msgstr "Cestino"
 msgid "Trash not read"
 msgstr "Cestino non letto"
 
+msgid "Type yes to go on: "
+msgstr "Digitate sì per continuare: "
+
+msgid "Uninstall"
+msgstr "Disinstallare"
+
+msgid "Uninstalled"
+msgstr "Disinstallato"
+
+msgid "Uninstalling stops the service and removes the program, what starts it at sign-in and its shortcuts. Your Proton sessions, the settings and the trash are kept unless you ask: installing again then finds them."
+msgstr "La disinstallazione ferma il servizio e rimuove il programma, il suo avvio all’accesso e i suoi collegamenti. Le vostre sessioni Proton, le impostazioni e il cestino vengono conservati, a meno che non lo chiediate: una nuova installazione li ritrova."
+
+msgid "Uninstall…"
+msgstr "Disinstallare…"
+
 msgid "User name:"
 msgstr "Nome utente:"
 
@@ -691,6 +730,12 @@ msgstr "In attesa dell'accesso…"
 
 msgid "Whether the service starts before you sign in (linger) cannot be read."
 msgstr "Non si può sapere se il servizio parte prima che apriate la sessione (linger)."
+
+msgid "Your Proton sessions, the settings and the trash are kept: installing the program again finds them."
+msgstr "Le vostre sessioni Proton, le impostazioni e il cestino vengono conservati: una nuova installazione del programma li ritrova."
+
+msgid "Your data is removed."
+msgstr "I vostri dati sono stati rimossi."
 
 msgid "a number of days cannot be negative"
 msgstr "un numero di giorni non può essere negativo"
@@ -710,6 +755,12 @@ msgid "book %s: %d copy older than %d days removed from the trash"
 msgid_plural "book %s: %d copies older than %d days removed from the trash"
 msgstr[0] "rubrica %s: %d copia più vecchia di %d giorni rimossa dal cestino"
 msgstr[1] "rubrica %s: %d copie più vecchie di %d giorni rimosse dal cestino"
+
+msgid "book %s: %v"
+msgstr "rubrica %s: %v"
+
+msgid "book %s: Proton did not confirm the sign-out (%v); the session will expire on its own."
+msgstr "rubrica %s: Proton non ha confermato la disconnessione (%v); la sessione scadrà da sola."
 
 msgid "book %s: Proton refuses the access token; the session is not renewed (since %s)"
 msgstr "rubrica %s: Proton rifiuta il token di accesso; la sessione non viene rinnovata (dal %s)"
@@ -936,6 +987,7 @@ msgid ""
 "  carddav-for-proton trash keep <days>                remove copies after days (0: never)\n"
 "  carddav-for-proton password change                  replace the password Thunderbird uses\n"
 "  carddav-for-proton logout <book>                    sign out and forget the book\n"
+"  carddav-for-proton uninstall [--data]               remove the program; with --data, your data too\n"
 "  carddav-for-proton version                          show the version of this program\n"
 msgstr ""
 "uso:\n"
@@ -952,6 +1004,7 @@ msgstr ""
 "  carddav-for-proton trash keep <giorni>              rimuovere le copie dopo giorni (0: mai)\n"
 "  carddav-for-proton password change                  sostituire la password che usa Thunderbird\n"
 "  carddav-for-proton logout <rubrica>                 disconnettersi e dimenticare la rubrica\n"
+"  carddav-for-proton uninstall [--data]               disinstallare il programma; con --data, anche i vostri dati\n"
 "  carddav-for-proton version                          mostrare la versione di questo programma\n"
 
 msgid "waiting for the keyring to be unlocked: %v"
@@ -959,6 +1012,9 @@ msgstr "in attesa dello sblocco del portachiavi: %v"
 
 msgid "waiting for the service"
 msgstr "in attesa del servizio"
+
+msgid "warning: %s"
+msgstr "attenzione: %s"
 
 msgid "warning: Proton did not confirm the sign-out (%v); the session will expire on its own."
 msgstr "avviso: Proton non ha confermato la disconnessione (%v); la sessione scadrà da sola."
@@ -968,6 +1024,9 @@ msgstr "avviso: la cache dell'indice di questa rubrica non è stata rimossa: %v"
 
 msgid "writable"
 msgstr "modificabile"
+
+msgid "yes"
+msgstr "sì"
 
 msgid "— service restarted —"
 msgstr "— servizio riavviato —"

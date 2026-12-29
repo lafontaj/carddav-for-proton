@@ -76,6 +76,9 @@ msgstr ""
 msgid "Address copied. Waiting for the sign-in…"
 msgstr ""
 
+msgid "Also remove my data: Proton sessions, settings, index and trash"
+msgstr ""
+
 msgid "Apply"
 msgstr ""
 
@@ -302,7 +305,13 @@ msgstr ""
 msgid "Not served: %s"
 msgstr ""
 
+msgid "Not uninstalled"
+msgstr ""
+
 msgid "Nothing selected"
+msgstr ""
+
+msgid "Nothing was changed."
 msgstr ""
 
 msgid "Open in the default browser"
@@ -385,6 +394,9 @@ msgstr ""
 msgid "Remove copies automatically after"
 msgstr ""
 
+msgid "Remove my data and uninstall"
+msgstr ""
+
 msgid "Remove older copies"
 msgstr ""
 
@@ -402,6 +414,9 @@ msgid "Remove the copies older than"
 msgstr ""
 
 msgid "Remove the selected copies…"
+msgstr ""
+
+msgid "Remove your data?"
 msgstr ""
 
 msgid "Removed: %s"
@@ -548,6 +563,12 @@ msgstr ""
 msgid "The program is installed in %s."
 msgstr ""
 
+msgid "The program is uninstalled."
+msgstr ""
+
+msgid "The program is uninstalled. It closes when you close this message."
+msgstr ""
+
 msgid "The service does not answer as expected: %v"
 msgstr ""
 
@@ -603,6 +624,9 @@ msgstr ""
 msgid "This program is not installed yet. Install this version puts it in place with its service; you can then add your books."
 msgstr ""
 
+msgid "This signs every book out at Proton and removes, on this computer, the program's settings, the index and the trash: the copies of deleted contacts kept in the trash are lost. The contacts themselves stay at Proton, untouched."
+msgstr ""
+
 msgid "This window: %s"
 msgstr ""
 
@@ -645,6 +669,21 @@ msgstr ""
 msgid "Trash not read"
 msgstr ""
 
+msgid "Type yes to go on: "
+msgstr ""
+
+msgid "Uninstall"
+msgstr ""
+
+msgid "Uninstalled"
+msgstr ""
+
+msgid "Uninstalling stops the service and removes the program, what starts it at sign-in and its shortcuts. Your Proton sessions, the settings and the trash are kept unless you ask: installing again then finds them."
+msgstr ""
+
+msgid "Uninstall…"
+msgstr ""
+
 msgid "User name:"
 msgstr ""
 
@@ -658,6 +697,12 @@ msgid "Waiting for the sign-in…"
 msgstr ""
 
 msgid "Whether the service starts before you sign in (linger) cannot be read."
+msgstr ""
+
+msgid "Your Proton sessions, the settings and the trash are kept: installing the program again finds them."
+msgstr ""
+
+msgid "Your data is removed."
 msgstr ""
 
 msgid "a number of days cannot be negative"
@@ -678,6 +723,12 @@ msgid "book %s: %d copy older than %d days removed from the trash"
 msgid_plural "book %s: %d copies older than %d days removed from the trash"
 msgstr[0] ""
 msgstr[1] ""
+
+msgid "book %s: %v"
+msgstr ""
+
+msgid "book %s: Proton did not confirm the sign-out (%v); the session will expire on its own."
+msgstr ""
 
 msgid "book %s: Proton refuses the access token; the session is not renewed (since %s)"
 msgstr ""
@@ -904,6 +955,7 @@ msgid ""
 "  carddav-for-proton trash keep <days>                remove copies after days (0: never)\n"
 "  carddav-for-proton password change                  replace the password Thunderbird uses\n"
 "  carddav-for-proton logout <book>                    sign out and forget the book\n"
+"  carddav-for-proton uninstall [--data]               remove the program; with --data, your data too\n"
 "  carddav-for-proton version                          show the version of this program\n"
 msgstr ""
 
@@ -913,6 +965,9 @@ msgstr ""
 msgid "waiting for the service"
 msgstr ""
 
+msgid "warning: %s"
+msgstr ""
+
 msgid "warning: Proton did not confirm the sign-out (%v); the session will expire on its own."
 msgstr ""
 
@@ -920,6 +975,9 @@ msgid "warning: the index cache of this book was not removed: %v"
 msgstr ""
 
 msgid "writable"
+msgstr ""
+
+msgid "yes"
 msgstr ""
 
 msgid "— service restarted —"

@@ -52,6 +52,10 @@ type Installer interface {
 	SetAutostart(on bool) error
 	SetMenu(on bool) error
 	SetDesktop(on bool) error
+	// Uninstall stops the service and removes what installation put in
+	// place, and with withData the user's data. It returns notes on what
+	// did not go as it should without stopping the rest.
+	Uninstall(withData bool) ([]string, error)
 }
 
 // installTab shows and changes what is installed.
@@ -192,6 +196,8 @@ func (t *installTab) content() fyne.CanvasObject {
 	if runtime.GOOS == "windows" {
 		lingerBox.Hide()
 	}
+	uninstallHelp := widget.NewLabel(i18n.T("Uninstalling stops the service and removes the program, what starts it at sign-in and its shortcuts. Your Proton sessions, the settings and the trash are kept unless you ask: installing again then finds them."))
+	uninstallHelp.Wrapping = fyne.TextWrapWord
 	portHelp := widget.NewLabel(i18n.T("Each account of this computer needs its own port. The new port applies when the service restarts; Thunderbird's books must then be given the new location."))
 	portHelp.Wrapping = fyne.TextWrapWord
 
@@ -217,6 +223,10 @@ func (t *installTab) content() fyne.CanvasObject {
 			container.NewGridWrap(fyne.NewSize(90, t.port.MinSize().Height), t.port),
 			widget.NewButton(i18n.T("Apply"), t.applyPort)),
 		portHelp,
+		widget.NewSeparator(),
+		widget.NewLabelWithStyle(i18n.T("Uninstall"), fyne.TextAlignLeading, fyne.TextStyle{Bold: true}),
+		uninstallHelp,
+		container.NewHBox(widget.NewButton(i18n.T("Uninstall…"), t.uninstall)),
 	)
 	t.scroll = container.NewVScroll(t.inner)
 	return t.scroll
@@ -402,6 +412,62 @@ func (t *installTab) applyPort() {
 				}()
 			}, t.w.win)
 			d.Resize(fyne.NewSize(480, 0))
+			d.Show()
+		})
+	}()
+}
+
+// uninstall asks what to remove, and whether to remove the user's data
+// too, which a second question confirms.
+func (t *installTab) uninstall() {
+	text := widget.NewLabel(i18n.T("Uninstalling stops the service and removes the program, what starts it at sign-in and its shortcuts. Your Proton sessions, the settings and the trash are kept unless you ask: installing again then finds them."))
+	text.Wrapping = fyne.TextWrapWord
+	data := widget.NewCheck(i18n.T("Also remove my data: Proton sessions, settings, index and trash"), nil)
+	d := dialog.NewCustomConfirm(i18n.T("Uninstall"), i18n.T("Uninstall"), i18n.T("Cancel"), container.NewVBox(text, data), func(ok bool) {
+		switch {
+		case !ok:
+		case data.Checked:
+			t.confirmDataRemoval()
+		default:
+			t.runUninstall(false)
+		}
+	}, t.w.win)
+	d.Resize(fyne.NewSize(520, 0))
+	d.Show()
+}
+
+// confirmDataRemoval says exactly what is lost before removing the data.
+func (t *installTab) confirmDataRemoval() {
+	l := widget.NewLabel(i18n.T("This signs every book out at Proton and removes, on this computer, the program's settings, the index and the trash: the copies of deleted contacts kept in the trash are lost. The contacts themselves stay at Proton, untouched."))
+	l.Wrapping = fyne.TextWrapWord
+	d := dialog.NewCustomConfirm(i18n.T("Remove your data?"), i18n.T("Remove my data and uninstall"), i18n.T("Cancel"), l, func(ok bool) {
+		if ok {
+			t.runUninstall(true)
+		}
+	}, t.w.win)
+	d.Resize(fyne.NewSize(520, 0))
+	d.Show()
+}
+
+// runUninstall uninstalls, then closes the program, which is gone.
+func (t *installTab) runUninstall(withData bool) {
+	go func() {
+		notes, err := t.in.Uninstall(withData)
+		fyne.Do(func() {
+			if err != nil {
+				t.w.inform(i18n.T("Not uninstalled"), err.Error())
+				t.reload()
+				return
+			}
+			msg := i18n.T("The program is uninstalled. It closes when you close this message.")
+			if len(notes) > 0 {
+				msg += "\n\n" + strings.Join(notes, "\n")
+			}
+			l := widget.NewLabel(msg)
+			l.Wrapping = fyne.TextWrapWord
+			d := dialog.NewCustom(i18n.T("Uninstalled"), i18n.T("Close"), l, t.w.win)
+			d.SetOnClosed(t.w.app.Quit)
+			d.Resize(fyne.NewSize(460, 0))
 			d.Show()
 		})
 	}()

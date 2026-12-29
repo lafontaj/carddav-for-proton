@@ -187,3 +187,45 @@ func TestNewVersionUpdatesTheIcon(t *testing.T) {
 		t.Fatalf("icon %q", got)
 	}
 }
+
+// Uninstalling removes everything installation put in place, and keeps
+// the user's data unless asked.
+func TestUninstallRemovesWhatInstallationPut(t *testing.T) {
+	in, calls := testInstaller(t)
+	if err := installAndSetUpForTest(in); err != nil {
+		t.Fatal(err)
+	}
+	for _, set := range []func(bool) error{in.SetDesktop} {
+		if err := set(true); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := in.Uninstall(false); err != nil {
+		t.Fatal(err)
+	}
+	for _, path := range []string{in.programPath(), in.unitPath(), in.autostartPath(), in.menuPath(), in.shortcutPath(), in.iconPath()} {
+		if exists(path) {
+			t.Errorf("%s left behind", path)
+		}
+	}
+	if !ran(*calls, "systemctl --user disable --now carddav-for-proton.service") {
+		t.Fatalf("service not stopped; calls: %v", *calls)
+	}
+	if st := in.State(); st.ProgramInstalled || st.Service || st.Autostart || st.Menu || st.Desktop {
+		t.Fatalf("%+v", st)
+	}
+}
+
+// installAndSetUpForTest installs as a first installation from the
+// window does: the program, the service, the icon at login and the menu.
+func installAndSetUpForTest(in *installer) error {
+	if err := in.InstallProgram(); err != nil {
+		return err
+	}
+	for _, on := range []func(bool) error{in.SetService, in.SetAutostart, in.SetMenu} {
+		if err := on(true); err != nil {
+			return err
+		}
+	}
+	return nil
+}

@@ -111,3 +111,25 @@ func listenControl(path string) (net.Listener, error) {
 // serviceVersion is how the service words its version when it runs the
 // same program as the window: on Linux, one file serves both.
 func serviceVersion(string) string { return "" }
+
+// dataFolders are the folders the program keeps for the user, removed
+// with the user's data: the settings, the index and the trash.
+func dataFolders() ([]string, error) {
+	config, err := os.UserConfigDir()
+	if err != nil {
+		return nil, err
+	}
+	cache, err := os.UserCacheDir()
+	if err != nil {
+		return nil, err
+	}
+	data, err := dataHome()
+	if err != nil {
+		return nil, err
+	}
+	return []string{
+		filepath.Join(config, "carddav-for-proton"),
+		filepath.Join(cache, "carddav-for-proton"),
+		filepath.Join(data, "carddav-for-proton"),
+	}, nil
+}

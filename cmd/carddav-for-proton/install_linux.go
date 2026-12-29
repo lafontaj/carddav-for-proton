@@ -351,3 +351,27 @@ func (in *installer) SetDesktop(on bool) error {
 	_, _ = in.run("gio", "set", in.shortcutPath(), "metadata::trusted", "true")
 	return nil
 }
+
+// Uninstall stops the service and removes what installation put in
+// place: the service, the icon at login, the menu entry, the shortcut,
+// the icon and the program; with withData, the user's data too. Linger,
+// a setting of the account, is left as it is.
+func (in *installer) Uninstall(withData bool) ([]string, error) {
+	for _, off := range []func(bool) error{in.SetService, in.SetAutostart, in.SetMenu, in.SetDesktop} {
+		if err := off(false); err != nil {
+			return nil, err
+		}
+	}
+	var notes []string
+	if withData {
+		n, err := removeData()
+		notes = n
+		if err != nil {
+			return notes, err
+		}
+	}
+	if err := removeFile(in.iconPath()); err != nil {
+		return notes, err
+	}
+	return notes, removeFile(in.programPath())
+}

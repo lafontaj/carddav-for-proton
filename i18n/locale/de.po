@@ -78,6 +78,9 @@ msgstr "Adressbuch hinzufügen…"
 msgid "Address copied. Waiting for the sign-in…"
 msgstr "Adresse kopiert. Warten auf die Anmeldung…"
 
+msgid "Also remove my data: Proton sessions, settings, index and trash"
+msgstr "Auch meine Daten entfernen: Proton-Sitzungen, Einstellungen, Index und Papierkorb"
+
 msgid "Apply"
 msgstr "Anwenden"
 
@@ -311,8 +314,14 @@ msgstr "Nicht neu gestartet"
 msgid "Not served: %s"
 msgstr "Nicht bereitgestellt: %s"
 
+msgid "Not uninstalled"
+msgstr "Nicht deinstalliert"
+
 msgid "Nothing selected"
 msgstr "Nichts ausgewählt"
+
+msgid "Nothing was changed."
+msgstr "Es wurde nichts geändert."
 
 msgid "Open in the default browser"
 msgstr "Im Standardbrowser öffnen"
@@ -394,6 +403,9 @@ msgstr "Kopien entfernen"
 msgid "Remove copies automatically after"
 msgstr "Kopien automatisch entfernen nach"
 
+msgid "Remove my data and uninstall"
+msgstr "Meine Daten entfernen und deinstallieren"
+
 msgid "Remove older copies"
 msgstr "Ältere Kopien entfernen"
 
@@ -412,6 +424,9 @@ msgstr "Kopien entfernen, die älter sind als"
 
 msgid "Remove the selected copies…"
 msgstr "Ausgewählte Kopien entfernen…"
+
+msgid "Remove your data?"
+msgstr "Ihre Daten entfernen?"
 
 msgid "Removed: %s"
 msgstr "Entfernt: %s"
@@ -570,6 +585,12 @@ msgstr "Das Passwort schützt Ihre Adressbücher nur vor den anderen Konten dies
 msgid "The program is installed in %s."
 msgstr "Das Programm ist in %s installiert."
 
+msgid "The program is uninstalled."
+msgstr "Das Programm ist deinstalliert."
+
+msgid "The program is uninstalled. It closes when you close this message."
+msgstr "Das Programm ist deinstalliert. Es wird beendet, wenn Sie diese Meldung schließen."
+
 msgid "The service does not answer as expected: %v"
 msgstr "Der Dienst antwortet nicht wie erwartet: %v"
 
@@ -629,6 +650,9 @@ msgstr "Das Fenster kann sich nicht öffnen: Windows stellt ihm kein OpenGL 2.1 
 msgid "This program is not installed yet. Install this version puts it in place with its service; you can then add your books."
 msgstr "Dieses Programm ist noch nicht installiert. „Diese Version installieren“ richtet es mit seinem Dienst ein; danach können Sie Ihre Adressbücher hinzufügen."
 
+msgid "This signs every book out at Proton and removes, on this computer, the program's settings, the index and the trash: the copies of deleted contacts kept in the trash are lost. The contacts themselves stay at Proton, untouched."
+msgstr "Dabei wird jedes Adressbuch bei Proton abgemeldet und auf diesem Computer werden die Einstellungen des Programms, der Index und der Papierkorb entfernt: Die im Papierkorb aufbewahrten Kopien gelöschter Kontakte gehen verloren. Die Kontakte selbst bleiben unverändert bei Proton."
+
 msgid "This window: %s"
 msgstr "Dieses Fenster: %s"
 
@@ -677,6 +701,21 @@ msgstr "Papierkorb"
 msgid "Trash not read"
 msgstr "Papierkorb nicht gelesen"
 
+msgid "Type yes to go on: "
+msgstr "Geben Sie ja ein, um fortzufahren: "
+
+msgid "Uninstall"
+msgstr "Deinstallieren"
+
+msgid "Uninstalled"
+msgstr "Deinstalliert"
+
+msgid "Uninstalling stops the service and removes the program, what starts it at sign-in and its shortcuts. Your Proton sessions, the settings and the trash are kept unless you ask: installing again then finds them."
+msgstr "Die Deinstallation beendet den Dienst und entfernt das Programm, seinen Start bei der Anmeldung und seine Verknüpfungen. Ihre Proton-Sitzungen, die Einstellungen und der Papierkorb bleiben erhalten, außer Sie wünschen es anders: Eine erneute Installation findet sie dann wieder."
+
+msgid "Uninstall…"
+msgstr "Deinstallieren…"
+
 msgid "User name:"
 msgstr "Benutzername:"
 
@@ -691,6 +730,12 @@ msgstr "Warten auf die Anmeldung…"
 
 msgid "Whether the service starts before you sign in (linger) cannot be read."
 msgstr "Ob der Dienst vor Ihrer Anmeldung startet (Linger), kann nicht gelesen werden."
+
+msgid "Your Proton sessions, the settings and the trash are kept: installing the program again finds them."
+msgstr "Ihre Proton-Sitzungen, die Einstellungen und der Papierkorb bleiben erhalten: Eine erneute Installation des Programms findet sie wieder."
+
+msgid "Your data is removed."
+msgstr "Ihre Daten sind entfernt."
 
 msgid "a number of days cannot be negative"
 msgstr "eine Anzahl von Tagen kann nicht negativ sein"
@@ -710,6 +755,12 @@ msgid "book %s: %d copy older than %d days removed from the trash"
 msgid_plural "book %s: %d copies older than %d days removed from the trash"
 msgstr[0] "Adressbuch %s: %d Kopie älter als %d Tage aus dem Papierkorb entfernt"
 msgstr[1] "Adressbuch %s: %d Kopien älter als %d Tage aus dem Papierkorb entfernt"
+
+msgid "book %s: %v"
+msgstr "Adressbuch %s: %v"
+
+msgid "book %s: Proton did not confirm the sign-out (%v); the session will expire on its own."
+msgstr "Adressbuch %s: Proton hat die Abmeldung nicht bestätigt (%v); die Sitzung läuft von selbst ab."
 
 msgid "book %s: Proton refuses the access token; the session is not renewed (since %s)"
 msgstr "Adressbuch %s: Proton lehnt das Zugriffstoken ab; die Sitzung wird nicht erneuert (seit %s)"
@@ -936,6 +987,7 @@ msgid ""
 "  carddav-for-proton trash keep <days>                remove copies after days (0: never)\n"
 "  carddav-for-proton password change                  replace the password Thunderbird uses\n"
 "  carddav-for-proton logout <book>                    sign out and forget the book\n"
+"  carddav-for-proton uninstall [--data]               remove the program; with --data, your data too\n"
 "  carddav-for-proton version                          show the version of this program\n"
 msgstr ""
 "Verwendung:\n"
@@ -952,6 +1004,7 @@ msgstr ""
 "  carddav-for-proton trash keep <tage>                Kopien nach tage entfernen (0: nie)\n"
 "  carddav-for-proton password change                  das von Thunderbird verwendete Passwort ersetzen\n"
 "  carddav-for-proton logout <adressbuch>              abmelden und das Adressbuch vergessen\n"
+"  carddav-for-proton uninstall [--data]               das Programm deinstallieren; mit --data auch Ihre Daten\n"
 "  carddav-for-proton version                          die Version dieses Programms anzeigen\n"
 
 msgid "waiting for the keyring to be unlocked: %v"
@@ -959,6 +1012,9 @@ msgstr "warten auf das Entsperren des Schlüsselbunds: %v"
 
 msgid "waiting for the service"
 msgstr "warten auf den Dienst"
+
+msgid "warning: %s"
+msgstr "Warnung: %s"
 
 msgid "warning: Proton did not confirm the sign-out (%v); the session will expire on its own."
 msgstr "Warnung: Proton hat die Abmeldung nicht bestätigt (%v); die Sitzung läuft von selbst ab."
@@ -968,6 +1024,9 @@ msgstr "Warnung: der Index-Cache dieses Adressbuchs wurde nicht entfernt: %v"
 
 msgid "writable"
 msgstr "beschreibbar"
+
+msgid "yes"
+msgstr "ja"
 
 msgid "— service restarted —"
 msgstr "— Dienst neu gestartet —"

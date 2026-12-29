@@ -71,6 +71,7 @@ func usage() {
   carddav-for-proton trash keep <days>                remove copies after days (0: never)
   carddav-for-proton password change                  replace the password Thunderbird uses
   carddav-for-proton logout <book>                    sign out and forget the book
+  carddav-for-proton uninstall [--data]               remove the program; with --data, your data too
   carddav-for-proton version                          show the version of this program
 `))
 	os.Exit(2)
@@ -141,6 +142,8 @@ func main() {
 			usage()
 		}
 		err = cmdLogout(e, args[0])
+	case "uninstall":
+		err = cmdUninstall(args)
 	case "version":
 		if len(args) != 0 {
 			usage()

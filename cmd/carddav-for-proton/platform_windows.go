@@ -106,3 +106,18 @@ func startCommand(self string) string {
 func serviceVersion(self string) string {
 	return version.Describe(version.ReadBuild(), version.FileFingerprint(filepath.Join(programDir(self), cliName)))
 }
+
+// dataFolders are the folders the program keeps for the user, removed
+// with the user's data: the settings in %APPDATA%, and the index, the
+// trash and the sockets in %LOCALAPPDATA%.
+func dataFolders() ([]string, error) {
+	config, err := os.UserConfigDir()
+	if err != nil {
+		return nil, err
+	}
+	home, err := localHome()
+	if err != nil {
+		return nil, err
+	}
+	return []string{filepath.Join(config, "carddav-for-proton"), home}, nil
+}

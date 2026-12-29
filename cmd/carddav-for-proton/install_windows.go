@@ -500,3 +500,92 @@ func announceEnvironment() {
 	_, _, _ = user32.NewProc("SendMessageTimeoutW").Call(broadcast, settingChange, 0,
 		uintptr(unsafe.Pointer(env)), abortIfHung, timeoutMillisec, uintptr(unsafe.Pointer(&result)))
 }
+
+// Uninstall stops the service and removes what installation put in
+// place: the service and the icon at sign-in, the shortcuts, the folder
+// of the programs in the Path, and the programs; with withData, the
+// user's data too.
+func (in *installer) Uninstall(withData bool) ([]string, error) {
+	for _, off := range []func(bool) error{in.SetService, in.SetAutostart, in.SetMenu, in.SetDesktop} {
+		if err := off(false); err != nil {
+			return nil, err
+		}
+	}
+	var notes []string
+	if withData {
+		n, err := removeData()
+		notes = n
+		if err != nil {
+			return notes, err
+		}
+	}
+	if err := removeFromPath(in.dir); err != nil {
+		return notes, err
+	}
+	return notes, in.removeProgram()
+}
+
+// removeProgram removes the folder of the programs. A program that runs
+// from it, as this one may, cannot be removed by itself: the folder is
+// then removed by PowerShell once this process has ended.
+func (in *installer) removeProgram() error {
+	self, err := os.Executable()
+	if err != nil {
+		return err
+	}
+	inside := strings.HasPrefix(strings.ToLower(self), strings.ToLower(in.dir)+`\`)
+	if !inside {
+		return os.RemoveAll(in.dir)
+	}
+	const script = `Wait-Process -Id $env:CDP_PID -ErrorAction SilentlyContinue; ` +
+		`Start-Sleep -Milliseconds 500; ` +
+		`Remove-Item -LiteralPath $env:CDP_DIR -Recurse -Force -ErrorAction SilentlyContinue`
+	cmd := hidden(exec.Command("powershell.exe", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", script))
+	cmd.Env = append(os.Environ(), fmt.Sprintf("CDP_PID=%d", os.Getpid()), "CDP_DIR="+in.dir)
+	if err := cmd.Start(); err != nil {
+		return err
+	}
+	return cmd.Process.Release()
+}
+
+// removeFromPath takes dir out of the user's Path.
+func removeFromPath(dir string) error {
+	k, err := registry.OpenKey(registry.CURRENT_USER, "Environment", registry.QUERY_VALUE|registry.SET_VALUE)
+	if err != nil {
+		if errors.Is(err, registry.ErrNotExist) {
+			return nil
+		}
+		return err
+	}
+	defer k.Close()
+	path, kind, err := k.GetStringValue("Path")
+	if err != nil {
+		if errors.Is(err, registry.ErrNotExist) {
+			return nil
+		}
+		return err
+	}
+	var kept []string
+	removed := false
+	for _, part := range strings.Split(path, ";") {
+		if strings.EqualFold(strings.TrimRight(part, `\`), dir) {
+			removed = true
+			continue
+		}
+		kept = append(kept, part)
+	}
+	if !removed {
+		return nil
+	}
+	path = strings.Join(kept, ";")
+	if kind == registry.EXPAND_SZ {
+		err = k.SetExpandStringValue("Path", path)
+	} else {
+		err = k.SetStringValue("Path", path)
+	}
+	if err != nil {
+		return err
+	}
+	announceEnvironment()
+	return nil
+}
