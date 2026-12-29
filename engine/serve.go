@@ -325,13 +325,6 @@ func (r *reloader) anyOpening() bool {
 	return len(r.inflight) > 0
 }
 
-// opening tells whether a book's session is being opened.
-func (r *reloader) opening(slug string) bool {
-	r.resMu.Lock()
-	defer r.resMu.Unlock()
-	return r.inflight[slug]
-}
-
 // takeResults hands over the sessions opened since the last apply; one
 // whose book left the settings meanwhile is closed.
 func (r *reloader) takeResults(inSettings map[string]bool) (map[string]*liveBook, map[string]error) {
@@ -398,8 +391,14 @@ func (r *reloader) apply(ctx context.Context, cfg *Config) {
 	for _, b := range cfg.Books {
 		lb := r.live[b.Slug]
 		isNew := false
-		if r.opening(b.Slug) && lb == nil {
-			continue // served once its session is open
+		_, justOpened := opened[b.Slug]
+		_, justFailed := failed[b.Slug]
+		if lb == nil && !justOpened && !justFailed {
+			// Served once its session is open. A session that opened
+			// since takeResults, after the loop above started it, is
+			// taken up at the next apply, which its notice of change
+			// starts.
+			continue
 		}
 		if err, ok := failed[b.Slug]; ok {
 			e.logf("%s", i18n.T("book %s: not served: %v", b.Slug, err))
