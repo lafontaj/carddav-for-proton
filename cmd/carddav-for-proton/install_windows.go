@@ -164,6 +164,15 @@ func (in *installer) InstallProgram() error {
 			}
 		}
 	}
+	// The licences go with the copies they cover, when the folder the
+	// window runs from holds them, as the release's zip does.
+	for _, name := range []string{"LICENSE", filepath.Join(mesaFolder, "LICENSES.txt")} {
+		if exists(filepath.Join(in.source, name)) {
+			if err := placeFile(filepath.Join(in.source, name), filepath.Join(in.dir, name)); err != nil {
+				return err
+			}
+		}
+	}
 	if err := in.installIcon(); err != nil {
 		return err
 	}
@@ -171,8 +180,18 @@ func (in *installer) InstallProgram() error {
 		return err
 	}
 	if runValue(runService) != "" && serviceAnswers() {
-		return in.RestartService()
+		if err := in.RestartService(); err != nil {
+			return err
+		}
 	}
+	// The service now runs the new program: the files set aside are
+	// free, unless this window runs one of them; that one waits for the
+	// next installation.
+	removeLeftovers(in.dir)
+	removeLeftovers(filepath.Join(in.dir, mesaFolder))
+	// The window's link in the mesa folder still names the old program:
+	// the window makes it again when it needs it. One that runs stays.
+	_ = os.Remove(filepath.Join(in.dir, mesaFolder, windowName))
 	return nil
 }
 
