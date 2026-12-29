@@ -810,6 +810,12 @@ msgstr "rubrica %s: indice non costruito: %v"
 msgid "book %s: index not refreshed after a change: %v"
 msgstr "rubrica %s: indice non aggiornato dopo una modifica: %v"
 
+msgid "book %s: keys not reloaded: %v"
+msgstr "rubrica %s: chiavi non ricaricate: %v"
+
+msgid "book %s: keys reloaded"
+msgstr "rubrica %s: chiavi ricaricate"
+
 msgid "book %s: no longer served"
 msgstr "rubrica %s: non più servita"
 

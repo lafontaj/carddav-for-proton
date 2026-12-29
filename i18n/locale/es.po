@@ -810,6 +810,12 @@ msgstr "libreta %s: índice no construido: %v"
 msgid "book %s: index not refreshed after a change: %v"
 msgstr "libreta %s: índice no actualizado después de un cambio: %v"
 
+msgid "book %s: keys not reloaded: %v"
+msgstr "libreta %s: claves no recargadas: %v"
+
+msgid "book %s: keys reloaded"
+msgstr "libreta %s: claves recargadas"
+
 msgid "book %s: no longer served"
 msgstr "libreta %s: ya no se sirve"
 

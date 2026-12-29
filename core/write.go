@@ -290,7 +290,7 @@ func (a *Account) Update(ctx context.Context, contactID, expectedETag string, ca
 		return Entry{}, &Error{Code: CodeConflict, Err: fmt.Errorf("contact changed at Proton since it was read")}
 	}
 
-	old, problems := DecodeCards(current.Cards, a.keys)
+	old, problems := a.decode(ctx, current.Cards)
 	for _, p := range problems {
 		if p.Code == CodeDecrypt || p.Code == CodeParse {
 			return Entry{}, &Error{Code: CodeUnsafe, Err: fmt.Errorf("card %d cannot be read: %w", p.CardIndex, p.Err)}
@@ -299,7 +299,7 @@ func (a *Account) Update(ctx context.Context, contactID, expectedETag string, ca
 
 	vcard.ToV4(card)
 	signed, encrypted, clear := SplitCard(Merge(old, card))
-	cards, err := EncodeCards(signed, encrypted, clear, a.keys)
+	cards, err := EncodeCards(signed, encrypted, clear, a.currentKeys())
 	if err != nil {
 		return Entry{}, &Error{Code: CodeAPI, Err: err}
 	}
@@ -324,7 +324,7 @@ func (a *Account) Create(ctx context.Context, card vcard.Card) (Entry, error) {
 	}
 
 	signed, encrypted, clear := SplitCard(card)
-	cards, err := EncodeCards(signed, encrypted, clear, a.keys)
+	cards, err := EncodeCards(signed, encrypted, clear, a.currentKeys())
 	if err != nil {
 		return Entry{}, &Error{Code: CodeAPI, Err: err}
 	}

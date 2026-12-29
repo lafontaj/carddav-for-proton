@@ -810,6 +810,12 @@ msgstr "livro %s: índice não construído: %v"
 msgid "book %s: index not refreshed after a change: %v"
 msgstr "livro %s: índice não atualizado após uma alteração: %v"
 
+msgid "book %s: keys not reloaded: %v"
+msgstr "livro %s: chaves não recarregadas: %v"
+
+msgid "book %s: keys reloaded"
+msgstr "livro %s: chaves recarregadas"
+
 msgid "book %s: no longer served"
 msgstr "livro %s: deixou de ser servido"
 

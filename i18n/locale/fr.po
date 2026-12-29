@@ -809,6 +809,12 @@ msgstr "carnet %s : index non construit : %v"
 msgid "book %s: index not refreshed after a change: %v"
 msgstr "carnet %s : index non actualisé après un changement : %v"
 
+msgid "book %s: keys not reloaded: %v"
+msgstr "carnet %s : clés non rechargées : %v"
+
+msgid "book %s: keys reloaded"
+msgstr "carnet %s : clés rechargées"
+
 msgid "book %s: no longer served"
 msgstr "carnet %s : n’est plus servi"
 

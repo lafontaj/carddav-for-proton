@@ -810,6 +810,12 @@ msgstr "Adressbuch %s: Index nicht aufgebaut: %v"
 msgid "book %s: index not refreshed after a change: %v"
 msgstr "Adressbuch %s: Index nach einer Änderung nicht aktualisiert: %v"
 
+msgid "book %s: keys not reloaded: %v"
+msgstr "Adressbuch %s: Schlüssel nicht neu geladen: %v"
+
+msgid "book %s: keys reloaded"
+msgstr "Adressbuch %s: Schlüssel neu geladen"
+
 msgid "book %s: no longer served"
 msgstr "Adressbuch %s: wird nicht mehr bereitgestellt"
 

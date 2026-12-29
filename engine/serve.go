@@ -548,6 +548,21 @@ func (e *Engine) resumeProton(ctx context.Context, m *proton.Manager, slug strin
 	}
 	cancel()
 	lb.account = core.NewAccount(c, keys)
+	// The keys change at Proton when post-quantum protection is turned
+	// on: a card written with the new key then needs the keys unlocked
+	// again, with the key password kept with the session.
+	lb.account.SetRekey(func(ctx context.Context) (*core.Keys, error) {
+		sess, err := e.Secrets.Session(slug)
+		if err == nil {
+			var keys *core.Keys
+			if keys, err = core.UnlockWithKeyPassword(ctx, c, sess.KeyPassword); err == nil {
+				e.logf("%s", i18n.T("book %s: keys reloaded", slug))
+				return keys, nil
+			}
+		}
+		e.logf("%s", i18n.T("book %s: keys not reloaded: %v", slug, err))
+		return nil, err
+	})
 	return lb, nil
 }
 

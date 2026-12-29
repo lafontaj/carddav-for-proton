@@ -778,6 +778,12 @@ msgstr ""
 msgid "book %s: index not refreshed after a change: %v"
 msgstr ""
 
+msgid "book %s: keys not reloaded: %v"
+msgstr ""
+
+msgid "book %s: keys reloaded"
+msgstr ""
+
 msgid "book %s: no longer served"
 msgstr ""
 

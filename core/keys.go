@@ -3,6 +3,7 @@ package core
 import (
 	"context"
 	"errors"
+	"fmt"
 
 	"github.com/ProtonMail/gluon/async"
 	"github.com/ProtonMail/go-proton-api"
@@ -11,8 +12,11 @@ import (
 
 // Keys holds the unlocked keys of one Proton account.
 type Keys struct {
-	// User holds the user keys. Proton's web client encrypts and signs
-	// contacts with them, so the core writes with these keys only.
+	// User holds the primary user key alone. Proton's web client signs
+	// contacts with it and encrypts them to it alone, so the core writes
+	// with this key only. An account with post-quantum protection has two
+	// active user keys, the new one primary; Proton refuses a card
+	// encrypted to both.
 	User *crypto.KeyRing
 
 	// Decrypt holds every unlocked key, user and address keys alike, so
@@ -84,6 +88,11 @@ func unlock(user proton.User, addresses []proton.Address, keyPass []byte) (*Keys
 		return nil, &Error{Code: CodeUnlock, Err: err}
 	}
 
+	primary, err := primaryUserKey(user, keyPass)
+	if err != nil {
+		return nil, err
+	}
+
 	all, err := crypto.NewKeyRing(nil)
 	if err != nil {
 		return nil, &Error{Code: CodeUnlock, Err: err}
@@ -102,5 +111,24 @@ func unlock(user proton.User, addresses []proton.Address, keyPass []byte) (*Keys
 		}
 	}
 
-	return &Keys{User: userKR, Decrypt: all}, nil
+	return &Keys{User: primary, Decrypt: all}, nil
+}
+
+// primaryUserKey unlocks the primary user key alone.
+func primaryUserKey(user proton.User, keyPass []byte) (*crypto.KeyRing, error) {
+	for _, k := range user.Keys {
+		if !bool(k.Primary) {
+			continue
+		}
+		key, err := k.Unlock(keyPass, nil)
+		if err != nil {
+			return nil, &Error{Code: CodeUnlock, Err: fmt.Errorf("primary user key: %w", err)}
+		}
+		kr, err := crypto.NewKeyRing(key)
+		if err != nil {
+			return nil, &Error{Code: CodeUnlock, Err: err}
+		}
+		return kr, nil
+	}
+	return nil, &Error{Code: CodeUnlock, Err: errors.New("the account has no primary user key")}
 }
