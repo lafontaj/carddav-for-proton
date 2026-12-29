@@ -4,9 +4,9 @@
 
 **carddav-for-proton** shows the contacts of one or more Proton accounts in
 Thunderbird's address book, and lets Thunderbird change them. It is a small
-CardDAV service that runs on your own computer: Thunderbird talks to it as to
-any CardDAV server, and the service reads and writes the contacts at Proton,
-encrypted as Proton keeps them.
+CardDAV service that runs on your own computer, under Linux or Windows:
+Thunderbird talks to it as to any CardDAV server, and the service reads and
+writes the contacts at Proton, encrypted as Proton keeps them.
 
 Proton Mail Bridge already brings the mail to Thunderbird, but not the
 contacts. This program fills that gap.
@@ -15,7 +15,8 @@ An Android application, *Contacts Bridge for Proton*, brings the same contacts
 into the Contacts application of a phone, and lets you change them there too:
 see [the Android application](#the-android-application).
 
-> **To start the program:** run `carddav-for-proton` with no argument.
+> **To start the program:** run `carddav-for-proton` with no argument; on
+> Windows, open `carddav-for-proton-window.exe`.
 >
 > It opens a window from which everything is done: installing the program and
 > its service, signing in to Proton, connecting Thunderbird, the trash of
@@ -96,7 +97,9 @@ Proton books.
 
 ## Installation
 
-### Requirements
+### Linux
+
+#### Requirements
 
 - **Linux** with a graphical session and a secret keyring
   (`org.freedesktop.secrets`: the GNOME keyring, active by default on Linux
@@ -113,7 +116,7 @@ sudo apt install gcc pkg-config libgl1-mesa-dev xorg-dev libxkbcommon-dev \
   libwayland-dev wayland-protocols
 ```
 
-### Downloading
+#### Downloading
 
 Each release carries the program built for Linux on x86-64 computers, with its
 SHA-256 fingerprint:
@@ -130,7 +133,7 @@ chmod +x carddav-for-proton-linux-x64
 of the release, on Ubuntu 22.04: it runs on Linux Mint 21, Ubuntu 22.04 and
 later.
 
-### Building
+#### Building
 
 Instead of downloading it, you can build the program:
 
@@ -140,7 +143,7 @@ cd carddav-for-proton
 go build -o carddav-for-proton ./cmd/carddav-for-proton
 ```
 
-### Installing
+#### Installing
 
 Run the program you have just downloaded or built:
 
@@ -166,7 +169,7 @@ download or build the new version, run it, and click *Install this version*
 again: the service restarts on the new program. The downloaded file can then be
 deleted.
 
-### Running before you sign in (linger)
+#### Running before you sign in (linger)
 
 By default, systemd starts the service when you sign in. To have it started
 with the computer, turn on *linger* for your account, once, in a terminal:
@@ -178,12 +181,71 @@ sudo loginctl enable-linger $USER
 The service then waits for your keyring, which is unlocked when you sign in.
 The *Settings* tab says whether linger is on.
 
-### A second account on the same computer
+#### A second account on the same computer
 
 Each account of the computer runs its own service, on its own port. The first
 installation takes port 1085; the next account gets the next free port. The
 port can be changed in *Settings › Port*; Thunderbird's books must then be
 given the new location.
+
+### Windows
+
+#### Requirements
+
+- **Windows 10 or 11**, on an x64 computer.
+- **Thunderbird**.
+
+The Windows programs are built on Linux, with MinGW-w64: see
+`scripts/windows.sh`.
+
+#### Downloading
+
+Each release carries `carddav-for-proton-windows-x64.zip` and its SHA-256
+fingerprint. In PowerShell, in the folder of the download:
+
+```
+(Get-FileHash carddav-for-proton-windows-x64.zip -Algorithm SHA256).Hash
+Get-Content carddav-for-proton-windows-x64.zip.sha256
+```
+
+Both lines must begin with the same 64 characters, letter case aside.
+
+#### Installing
+
+Unzip the file (right-click, *Extract All…*). The `carddav-for-proton` folder
+holds:
+
+- `carddav-for-proton-window.exe`: the window and the icon in the
+  notification area;
+- `carddav-for-proton.exe`: the command line, with the same commands as on
+  Linux;
+- `mesa`: used only where Windows offers no OpenGL, see below;
+- `LICENSE`.
+
+Open `carddav-for-proton-window.exe` and click *Install this version*. The
+program is installed for your account alone, without the rights of an
+administrator: it is copied to `%LOCALAPPDATA%\Programs\carddav-for-proton`,
+the service starts at once and at each sign-in, the icon appears in the
+notification area at sign-in, and an entry is added to the Start menu. The
+folder of the program is added to your `Path`, so that `carddav-for-proton`
+works in any terminal opened afterwards. The *Settings* tab turns each of
+these on or off; updating works as on Linux. Windows has no linger: the
+service starts when you sign in. The extracted folder can then be deleted.
+
+#### The warning of SmartScreen
+
+The programs are not signed yet. Windows SmartScreen may then say *Windows
+protected your PC*: once the fingerprint checked, click *More info*, then
+*Run anyway*.
+
+#### Virtual machines and remote desktop
+
+The window draws itself with OpenGL 2.1 or later, which Windows offers only
+with the driver of a graphics card. Where it offers none, as in most virtual
+machines and over remote desktop, the window draws in software with Mesa, from
+the `mesa` folder: it opens a little more slowly, and works the same. Without
+that folder, a message says why the window cannot open. The service does not
+need OpenGL.
 
 ---
 
@@ -471,6 +533,19 @@ as Proton requires.
 | The service | `~/.config/systemd/user/carddav-for-proton.service` |
 | Icon at login, menu entry | `~/.config/autostart/` and `~/.local/share/applications/`, file `carddav-for-proton.desktop` |
 
+On Windows:
+
+| What | Where |
+|---|---|
+| Settings, no secret | `%APPDATA%\carddav-for-proton\config.json` |
+| Proton sessions and the local password | the Credential Manager |
+| Index of each book | `%LOCALAPPDATA%\carddav-for-proton\cache\` |
+| Copies of deleted contacts | `%LOCALAPPDATA%\carddav-for-proton\trash\` |
+| Control socket of the service | `%LOCALAPPDATA%\carddav-for-proton\control.sock` |
+| The programs and Mesa | `%LOCALAPPDATA%\Programs\carddav-for-proton\` |
+| Service and icon at sign-in | the values `carddav-for-proton-service` and `carddav-for-proton` of `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` |
+| Start menu entry, desktop shortcut | `Proton contacts for Thunderbird.lnk` |
+
 The service listens on `127.0.0.1` only. The settings file is rewritten by the
 program; it never needs editing by hand.
 
@@ -590,6 +665,37 @@ language has every text, with the same placeholders.
 
 The application's screenshots are taken on a phone, with a test account and
 made-up contacts, then anonymised.
+
+## How the Windows program works
+
+The Windows program is the Linux program's code; what differs is in the files
+`*_windows.go` of `cmd/carddav-for-proton` and in `i18n/system_windows.go`.
+
+- **Two programs.** A Windows program is either a console program or a
+  windowed one. `carddav-for-proton.exe` is built for the console and gives the
+  commands; `carddav-for-proton-window.exe`, built from the same code, opens no
+  console and runs the window. The service installed for sign-in is the
+  windowed program started with `serve`, so that no console opens.
+- **Language.** With no variable of the environment to name it, the language
+  is the first display language of Windows' settings that the program speaks.
+- **OpenGL and Mesa.** Windows loads `opengl32.dll` before the program starts:
+  from the program's folder if it holds one, from the system's otherwise. Mesa
+  cannot be chosen once the program runs, and it must not sit next to it,
+  where it would replace the driver of every graphics card. The window
+  therefore asks the system's OpenGL for its version; below 2.1, it places in
+  the `mesa` folder a hard link to its own file (a copy where links are
+  refused), starts it from there with `GALLIUM_DRIVER=llvmpipe`, and steps
+  aside. Mesa's other way, through DirectX 12, fails in virtual machines.
+- **Stopping and updating.** Windows has no systemd: the window asks the
+  service to stop through the control channel. Windows refuses to write over a
+  program that runs, but lets it be renamed: installation sets the running
+  file aside as `.old`, puts the new one in place, restarts the service, and
+  removes the old file at the next installation.
+- **Building.** `scripts/windows.sh` builds both programs on Linux with
+  MinGW-w64, with the icon, the version and the manifest of
+  `cmd/carddav-for-proton/winres`. The release adds Mesa from `mesa-dist-win`,
+  whose version and SHA-256 it pins, with the licences of Mesa and LLVM in
+  `mesa\LICENSES.txt`; the tests also run on Windows.
 
 ## Licence
 
