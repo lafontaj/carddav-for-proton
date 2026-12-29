@@ -261,6 +261,27 @@ lentement, et fonctionne de la même façon. Sans ce dossier, un message
 explique pourquoi la fenêtre ne peut pas s'ouvrir. Le service n'a pas besoin
 d'OpenGL.
 
+### Désinstallation
+
+Dans l'onglet *Réglages*, *Désinstaller…* arrête le service et retire ce que
+l'installation a mis en place : le programme, le service, l'icône à
+l'ouverture de session, l'entrée du menu et le raccourci, et sous Windows le
+dossier des programmes dans le `Path`. Sous Windows, le dossier des programmes
+disparaît une fois la fenêtre fermée. Sous Linux, le linger, un réglage du
+compte, reste tel quel. La même chose se fait dans un terminal par :
+
+```
+carddav-for-proton uninstall
+```
+
+Vos sessions Proton, les réglages et la corbeille sont gardés, pour qu'une
+nouvelle installation les retrouve. Pour les supprimer aussi, cochez
+*Supprimer aussi mes données* dans la fenêtre, ou ajoutez `--data` à la
+commande, qui demande de confirmer : chaque carnet est déconnecté chez Proton,
+et les réglages, l'index et la corbeille de cet ordinateur sont supprimés. Les
+copies des contacts supprimés gardées dans la corbeille sont alors perdues ;
+les contacts eux-mêmes restent chez Proton, intacts.
+
 ---
 
 ## Utilisation
@@ -370,6 +391,8 @@ carddav-for-proton password change
     remplacer le mot de passe de Thunderbird
 carddav-for-proton logout <carnet>
     se déconnecter et oublier le carnet
+carddav-for-proton uninstall [--data]
+    désinstaller le programme; avec --data, vos données aussi
 carddav-for-proton version
     afficher la version de ce programme
 ```
@@ -485,6 +508,31 @@ des notifications d'Android.
   choisie sur le téléphone arrive carrée chez Proton.
 - Retirer le compte, dans l'application ou dans les réglages d'Android, efface
   ses contacts du téléphone ; rien n'est supprimé chez Proton.
+
+## Politique de signature (Code signing policy)
+
+Les programmes Windows des versions publiées sont destinés à être signés
+grâce à la signature gratuite fournie par [SignPath.io](https://about.signpath.io),
+avec un certificat de [SignPath Foundation](https://signpath.org). Tant que la
+candidature du projet n'est pas acceptée, ils ne sont pas signés.
+
+Seul ce que la publication de ce dépôt compile à partir des sources d'une
+étiquette est signé : les deux programmes Windows. Les fichiers de Mesa
+ajoutés au zip sont ceux de [mesa-dist-win](https://github.com/pal1000/mesa-dist-win),
+tels que publiés par ce projet.
+
+Rôles dans l'équipe :
+
+- Auteurs et relecteurs : [CapitaineFlamQuebec](https://github.com/lafontaj)
+- Approbateurs : [CapitaineFlamQuebec](https://github.com/lafontaj)
+
+Chaque demande de signature est approuvée à la main.
+
+**Confidentialité.** Ce programme ne transmet aucune information à d'autres
+systèmes en réseau, sauf à la demande expresse de l'utilisateur ou de la
+personne qui l'installe ou le fait fonctionner. Il ne parle qu'à Proton, pour
+lire et écrire les contacts des comptes auxquels l'utilisateur se connecte, et
+à Thunderbird, sur le même ordinateur.
 
 ---
 

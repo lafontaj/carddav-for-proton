@@ -284,4 +284,4 @@ jobs:
 
           **Android 8 or later (arm64):** download \`$ANDROID_ASSET\` on the phone and open it. Its signing certificate has the SHA-256 fingerprint \`56:6C:F0:33:4C:87:29:91:DC:31:09:1A:77:73:B0:E5:CE:61:16:83:2D:1D:59:4C:E0:D8:19:22:A5:A8:70:7D\`.
 
-          See the README. This is a third-party program, not made or supported by Proton."
+          See the README, and its code signing policy: https://github.com/lafontaj/carddav-for-proton#code-signing-policy. This is a third-party program, not made or supported by Proton."

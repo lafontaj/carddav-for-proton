@@ -247,6 +247,26 @@ the `mesa` folder: it opens a little more slowly, and works the same. Without
 that folder, a message says why the window cannot open. The service does not
 need OpenGL.
 
+### Uninstalling
+
+In the *Settings* tab, *Uninstall…* stops the service and removes what the
+installation put in place: the program, the service, the icon at sign-in, the
+menu entry and the shortcut, and on Windows the folder of the programs in the
+`Path`. On Windows the folder of the programs goes once the window has closed.
+On Linux, linger, a setting of the account, is left as it is. The same is done
+in a terminal by:
+
+```
+carddav-for-proton uninstall
+```
+
+Your Proton sessions, the settings and the trash are kept, so that installing
+again finds them. To remove them too, tick *Also remove my data* in the
+window, or add `--data` to the command, which asks you to confirm: each book
+is signed out at Proton, and the settings, the index and the trash of this
+computer are removed. The copies of deleted contacts kept in the trash are then
+lost; the contacts themselves stay at Proton, untouched.
+
 ---
 
 ## Use
@@ -353,6 +373,8 @@ carddav-for-proton password change
     replace the password Thunderbird uses
 carddav-for-proton logout <book>
     sign out and forget the book
+carddav-for-proton uninstall [--data]
+    remove the program; with --data, your data too
 carddav-for-proton version
     show the version of this program
 ```
@@ -465,6 +487,31 @@ be turned off on its own in Android's notification settings.
   set on the phone reaches Proton as a square.
 - Removing the account, in the application or in Android's settings, removes
   its contacts from the phone; nothing is deleted at Proton.
+
+## Code signing policy
+
+The Windows programs of the releases are to be signed with free code
+signing provided by [SignPath.io](https://about.signpath.io), certificate by
+[SignPath Foundation](https://signpath.org). Until the project's application
+is accepted, they are not signed.
+
+Only what the release workflow of this repository builds from the sources of a
+tag is signed: the two Windows programs. The files of Mesa added to the zip
+are those of [mesa-dist-win](https://github.com/pal1000/mesa-dist-win), as
+published there.
+
+Team roles:
+
+- Committers and reviewers: [CapitaineFlamQuebec](https://github.com/lafontaj)
+- Approvers: [CapitaineFlamQuebec](https://github.com/lafontaj)
+
+Each signing request is approved by hand.
+
+**Privacy.** This program will not transfer any information to other
+networked systems unless specifically requested by the user or the person
+installing or operating it. It talks only to Proton, to read and write the
+contacts of the accounts the user signs in to, and to Thunderbird on the same
+computer.
 
 ---
 
