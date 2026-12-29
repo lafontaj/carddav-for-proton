@@ -490,22 +490,18 @@ be turned off on its own in Android's notification settings.
 
 ## Code signing policy
 
-The Windows programs of the releases are to be signed with free code
-signing provided by [SignPath.io](https://about.signpath.io), certificate by
-[SignPath Foundation](https://signpath.org). Until the project's application
-is accepted, they are not signed.
+The Android application is signed with the project's own key. The SHA-256
+fingerprint of its certificate is given in *Installing on the phone* and in
+the notes of each release; Android refuses an update signed by another key.
 
-Only what the release workflow of this repository builds from the sources of a
-tag is signed: the two Windows programs. The files of Mesa added to the zip
-are those of [mesa-dist-win](https://github.com/pal1000/mesa-dist-win), as
-published there.
-
-Team roles:
-
-- Committers and reviewers: [CapitaineFlamQuebec](https://github.com/lafontaj)
-- Approvers: [CapitaineFlamQuebec](https://github.com/lafontaj)
-
-Each signing request is approved by hand.
+The Windows programs are not signed. What vouches for them is how they are
+made: every file of a release is built by the release workflow of this
+repository, on GitHub's servers, from the public sources of a tag, and the log
+of that build stays readable under *Actions*. Each file is published with its
+SHA-256 checksum, to compare with the file you downloaded, as shown in
+*Downloading*. The files of Mesa added to the Windows zip are those of
+[mesa-dist-win](https://github.com/pal1000/mesa-dist-win), as published there;
+the workflow checks their archive against the SHA-256 written in it.
 
 **Privacy.** This program will not transfer any information to other
 networked systems unless specifically requested by the user or the person

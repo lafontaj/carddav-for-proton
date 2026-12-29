@@ -511,22 +511,20 @@ des notifications d'Android.
 
 ## Politique de signature (Code signing policy)
 
-Les programmes Windows des versions publiées sont destinés à être signés
-grâce à la signature gratuite fournie par [SignPath.io](https://about.signpath.io),
-avec un certificat de [SignPath Foundation](https://signpath.org). Tant que la
-candidature du projet n'est pas acceptée, ils ne sont pas signés.
+L'application Android est signée par la clé propre au projet. L'empreinte
+SHA-256 de son certificat est donnée dans *Installation sur le téléphone* et
+dans les notes de chaque version ; Android refuse une mise à jour signée par
+une autre clé.
 
-Seul ce que la publication de ce dépôt compile à partir des sources d'une
-étiquette est signé : les deux programmes Windows. Les fichiers de Mesa
-ajoutés au zip sont ceux de [mesa-dist-win](https://github.com/pal1000/mesa-dist-win),
-tels que publiés par ce projet.
-
-Rôles dans l'équipe :
-
-- Auteurs et relecteurs : [CapitaineFlamQuebec](https://github.com/lafontaj)
-- Approbateurs : [CapitaineFlamQuebec](https://github.com/lafontaj)
-
-Chaque demande de signature est approuvée à la main.
+Les programmes Windows ne sont pas signés. Ce qui en répond, c'est leur
+fabrication : chaque fichier d'une version est construit par la publication de
+ce dépôt, sur les serveurs de GitHub, à partir des sources publiques d'une
+étiquette, et le journal de cette construction reste lisible sous *Actions*.
+Chaque fichier est publié avec son empreinte SHA-256, à comparer avec le fichier
+téléchargé, comme le montre *Téléchargement*. Les fichiers de Mesa ajoutés au
+zip Windows sont ceux de [mesa-dist-win](https://github.com/pal1000/mesa-dist-win),
+tels que publiés par ce projet ; la publication vérifie leur archive avec
+l'empreinte SHA-256 qui y est écrite.
 
 **Confidentialité.** Ce programme ne transmet aucune information à d'autres
 systèmes en réseau, sauf à la demande expresse de l'utilisateur ou de la
