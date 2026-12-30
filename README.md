@@ -267,6 +267,12 @@ is signed out at Proton, and the settings, the index and the trash of this
 computer are removed. The copies of deleted contacts kept in the trash are then
 lost; the contacts themselves stay at Proton, untouched.
 
+A new installation then starts afresh: the books are added again, and the
+service gets a new password for Thunderbird. The address books Thunderbird
+already has no longer connect, without saying so: they stay frozen as they
+were. Remove them in Thunderbird and connect the books again, as in *Connecting
+Thunderbird*.
+
 ---
 
 ## Use

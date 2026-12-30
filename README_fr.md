@@ -282,6 +282,12 @@ et les réglages, l'index et la corbeille de cet ordinateur sont supprimés. Les
 copies des contacts supprimés gardées dans la corbeille sont alors perdues ;
 les contacts eux-mêmes restent chez Proton, intacts.
 
+Une nouvelle installation repart alors de zéro : les carnets s'ajoutent de
+nouveau, et le service crée un nouveau mot de passe pour Thunderbird. Les
+carnets d'adresses que Thunderbird a déjà ne se connectent plus, sans le
+signaler : ils restent figés tels quels. Supprimez-les dans Thunderbird et
+branchez de nouveau les carnets, comme dans *Brancher Thunderbird*.
+
 ---
 
 ## Utilisation
