@@ -496,6 +496,13 @@ contacts* dans la notification), un contact modifié des deux côtés, un
 contact refusé par Proton, une session à renouveler, un échec de
 synchronisation, et Proton injoignable depuis plus de deux heures.
 
+Un téléphone laissé au repos coupe le réseau aux applications en arrière-plan,
+et son service des contacts peut refuser une écriture pendant un moment. Ni
+l'un ni l'autre ne mérite une alerte : Android réessaie plus tard. Un tel échec
+paraît seulement sur la ligne du compte dans l'application ; la notification
+vient si le téléphone a du réseau et que Proton reste injoignable, ou si le
+service des contacts continue de refuser, pendant deux heures.
+
 Un contact que Proton refuse, par exemple parce qu'un nom précède son adresse
 de courriel, n'arrête pas la synchronisation : il reste tel quel sur le
 téléphone, l'écran et une notification le nomment avec la raison donnée par

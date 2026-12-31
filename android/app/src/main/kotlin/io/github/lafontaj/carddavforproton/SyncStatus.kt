@@ -43,6 +43,11 @@ class SyncStatus(context: Context, private val account: String) {
         get() = prefs.getLong("$account.unreachable", 0L)
         set(v) = prefs.edit().putLong("$account.unreachable", v).apply()
 
+    /** When the phone's contacts service first refused since the last success; 0 if it did not. */
+    var phoneRefusedSince: Long
+        get() = prefs.getLong("$account.phonerefused", 0L)
+        set(v) = prefs.edit().putLong("$account.phonerefused", v).apply()
+
     fun started() = prefs.edit().putBoolean("$account.running", true).apply()
 
     fun succeeded(c: ContactsWriter.Counts) = prefs.edit()
@@ -59,6 +64,7 @@ class SyncStatus(context: Context, private val account: String) {
         .putString("$account.failure", "")
         .putString("$account.detail", "")
         .putLong("$account.unreachable", 0L)
+        .putLong("$account.phonerefused", 0L)
         .apply()
 
     fun failed(kind: String, detail: String?) = prefs.edit()

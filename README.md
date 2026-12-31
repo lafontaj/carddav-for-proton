@@ -476,6 +476,13 @@ notification), a contact changed on both sides, a contact Proton refused, a
 session to renew, a failed synchronisation, and Proton unreachable for more
 than two hours.
 
+A phone left resting takes the network from applications in the background,
+and its contacts service may refuse a write for a while. Neither is worth an
+alarm: Android tries again later. Such a failure only shows on the account's
+line in the application; the notification comes if the phone has network and
+Proton still cannot be reached, or if the contacts service keeps refusing, for
+two hours.
+
 A contact Proton refuses, such as one whose e-mail address has a name before
 it, does not stop the synchronisation: it stays as it is on the phone, the
 screen and a notification name it with Proton's reason, and it is sent again

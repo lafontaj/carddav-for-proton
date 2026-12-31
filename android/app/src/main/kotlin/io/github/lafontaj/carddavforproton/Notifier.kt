@@ -7,6 +7,7 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.net.ConnectivityManager
 
 /**
  * The notifications: only what asks the user to act or to know, never a
@@ -20,7 +21,11 @@ object Notifier {
     private const val SESSION = "session"
     private const val FAILURE = "failure"
 
-    /** How long Proton may stay unreachable before the user is told. */
+    /**
+     * How long Proton may stay unreachable, or the phone's contacts service
+     * keep refusing, before the user is told. Android tries again on its
+     * own; a failure that passes is not worth a notification.
+     */
     const val UNREACHABLE_NOTICE_MS = 2 * 60 * 60 * 1000L
 
     const val ACTION_CONFIRM = "io.github.lafontaj.carddavforproton.CONFIRM_DELETES"
@@ -125,12 +130,34 @@ object Notifier {
         }
     }
 
+    /**
+     * Whether Android lets this application use a network now. The active
+     * network is null when there is none, and when Android blocks it for
+     * the application, as it does in the background while the phone rests.
+     */
+    private fun hasNetwork(context: Context): Boolean {
+        val cm = context.getSystemService(ConnectivityManager::class.java) ?: return true
+        return try {
+            cm.activeNetwork != null
+        } catch (_: SecurityException) {
+            true
+        }
+    }
+
     /** After a synchronisation that failed; kind is that of the Go part. */
     fun afterFailure(context: Context, account: Account, kind: String, message: String?) {
         val name = account.name
         val status = SyncStatus(context, name)
         when (kind) {
             io.github.lafontaj.mobile.Mobile.FailNetwork -> {
+                // Android takes the network from an application left in the
+                // background while the phone rests: Proton was not
+                // unreachable, the phone was. Such a failure does not count;
+                // Android tries again later.
+                if (!hasNetwork(context)) {
+                    status.unreachableSince = 0L
+                    return
+                }
                 val now = System.currentTimeMillis()
                 val since = status.unreachableSince.takeIf { it > 0 } ?: now.also { status.unreachableSince = it }
                 if (now - since >= UNREACHABLE_NOTICE_MS) {
@@ -139,8 +166,15 @@ object Notifier {
             }
             io.github.lafontaj.mobile.Mobile.FailSession ->
                 post(context, name, SESSION, context.getString(R.string.fail_session), open(context, name, mainScreen(context), SESSION))
-            SyncAdapter.FAIL_PHONE ->
-                post(context, name, FAILURE, context.getString(R.string.fail_phone), open(context, name, mainScreen(context), FAILURE))
+            SyncAdapter.FAIL_PHONE -> {
+                // The contacts service of a phone left resting may refuse a
+                // write for a while; the next try usually goes through.
+                val now = System.currentTimeMillis()
+                val since = status.phoneRefusedSince.takeIf { it > 0 } ?: now.also { status.phoneRefusedSince = it }
+                if (now - since >= UNREACHABLE_NOTICE_MS) {
+                    post(context, name, FAILURE, context.getString(R.string.fail_phone), open(context, name, mainScreen(context), FAILURE))
+                }
+            }
             else ->
                 post(context, name, FAILURE, context.getString(R.string.notify_failure, message ?: ""), open(context, name, mainScreen(context), FAILURE))
         }
