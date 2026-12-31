@@ -333,6 +333,12 @@ A book is read-only until *Thunderbird may change, add and delete contacts*
 is ticked in the *Books* tab. In a writable book, Thunderbird creates, changes
 and deletes contacts at Proton.
 
+Thunderbird remembers whether a book is read-only when it first finds it, and
+never changes that by itself, not even after a synchronisation. Each change is
+made in both places: after ticking writing in the program, untick *Read-only*
+in the book's properties in Thunderbird; to go back to read-only, untick it in
+the program and tick *Read-only* in Thunderbird.
+
 Before a contact is deleted, the service keeps a copy of it in
 `~/.local/share/carddav-for-proton/trash/<book>/`, one `.vcf` file per
 contact. The *Trash* tab lists these copies, removes the ticked ones, empties

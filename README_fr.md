@@ -351,6 +351,13 @@ Un carnet est en lecture seule tant que *Thunderbird peut modifier, ajouter et
 supprimer des contacts* n'est pas coché dans l'onglet *Carnets*. Dans un carnet
 modifiable, Thunderbird crée, modifie et supprime des contacts chez Proton.
 
+Thunderbird mémorise l'état « en lecture seule » d'un carnet quand il le
+découvre, et ne le change plus de lui-même, même après une synchronisation.
+Chaque changement se fait donc aux deux endroits : après avoir coché l'écriture
+dans le programme, décochez *En lecture seule* dans les propriétés du carnet,
+dans Thunderbird ; pour revenir à la lecture seule, décochez-la dans le
+programme et cochez *En lecture seule* dans Thunderbird.
+
 Avant qu'un contact soit supprimé, le service en garde une copie dans
 `~/.local/share/carddav-for-proton/trash/<carnet>/`, un fichier `.vcf` par
 contact. L'onglet *Corbeille* liste ces copies, retire celles qui sont cochées,
